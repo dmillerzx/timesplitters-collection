@@ -1,0 +1,432 @@
+#include "hub_ui.h"
+
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Compact 8x8 ASCII bitmap font (0x20..0x7E) for self-contained SDL3 surface UI. */
+static const uint8_t FONT8X8[95][8] = {
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* ' ' */
+    {0x18,0x3C,0x3C,0x18,0x18,0x00,0x18,0x00}, /* '!' */
+    {0x6C,0x6C,0x24,0x00,0x00,0x00,0x00,0x00}, /* '"' */
+    {0x6C,0x6C,0xFE,0x6C,0xFE,0x6C,0x6C,0x00}, /* '#' */
+    {0x18,0x3E,0x60,0x3C,0x06,0x7C,0x18,0x00}, /* '$' */
+    {0x00,0xC6,0xCC,0x18,0x30,0x66,0xC6,0x00}, /* '%' */
+    {0x38,0x6C,0x38,0x76,0xDC,0xCC,0x76,0x00}, /* '&' */
+    {0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00}, /* ''' */
+    {0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0x00}, /* '(' */
+    {0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0x00}, /* ')' */
+    {0x00,0x66,0x3C,0xFF,0x3C,0x66,0x00,0x00}, /* '*' */
+    {0x00,0x18,0x18,0x7E,0x18,0x18,0x00,0x00}, /* '+' */
+    {0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30}, /* ',' */
+    {0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00}, /* '-' */
+    {0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00}, /* '.' */
+    {0x06,0x0C,0x18,0x30,0x60,0xC0,0x80,0x00}, /* '/' */
+    {0x7C,0xC6,0xCE,0xD6,0xE6,0xC6,0x7C,0x00}, /* '0' */
+    {0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00}, /* '1' */
+    {0x7C,0xC6,0x06,0x1C,0x30,0x66,0xFE,0x00}, /* '2' */
+    {0x7C,0xC6,0x06,0x3C,0x06,0xC6,0x7C,0x00}, /* '3' */
+    {0x1C,0x3C,0x6C,0xCC,0xFE,0x0C,0x1E,0x00}, /* '4' */
+    {0xFE,0xC0,0xFC,0x06,0x06,0xC6,0x7C,0x00}, /* '5' */
+    {0x38,0x60,0xC0,0xFC,0xC6,0xC6,0x7C,0x00}, /* '6' */
+    {0xFE,0xC6,0x0C,0x18,0x30,0x30,0x30,0x00}, /* '7' */
+    {0x7C,0xC6,0xC6,0x7C,0xC6,0xC6,0x7C,0x00}, /* '8' */
+    {0x7C,0xC6,0xC6,0x7E,0x06,0x0C,0x78,0x00}, /* '9' */
+    {0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x00}, /* ':' */
+    {0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x30}, /* ';' */
+    {0x0C,0x18,0x30,0x60,0x30,0x18,0x0C,0x00}, /* '<' */
+    {0x00,0x00,0x7E,0x00,0x00,0x7E,0x00,0x00}, /* '=' */
+    {0x60,0x30,0x18,0x0C,0x18,0x30,0x60,0x00}, /* '>' */
+    {0x7C,0xC6,0x0C,0x18,0x18,0x00,0x18,0x00}, /* '?' */
+    {0x7C,0xC6,0xDE,0xDE,0xDE,0xC0,0x78,0x00}, /* '@' */
+    {0x38,0x6C,0xC6,0xFE,0xC6,0xC6,0xC6,0x00}, /* 'A' */
+    {0xFC,0x66,0x66,0x7C,0x66,0x66,0xFC,0x00}, /* 'B' */
+    {0x3C,0x66,0xC0,0xC0,0xC0,0x66,0x3C,0x00}, /* 'C' */
+    {0xF8,0x6C,0x66,0x66,0x66,0x6C,0xF8,0x00}, /* 'D' */
+    {0xFE,0x62,0x68,0x78,0x68,0x62,0xFE,0x00}, /* 'E' */
+    {0xFE,0x62,0x68,0x78,0x68,0x60,0xF0,0x00}, /* 'F' */
+    {0x3C,0x66,0xC0,0xC0,0xCE,0x66,0x3E,0x00}, /* 'G' */
+    {0xC6,0xC6,0xC6,0xFE,0xC6,0xC6,0xC6,0x00}, /* 'H' */
+    {0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00}, /* 'I' */
+    {0x1E,0x0C,0x0C,0x0C,0xCC,0xCC,0x78,0x00}, /* 'J' */
+    {0xE6,0x66,0x6C,0x78,0x6C,0x66,0xE6,0x00}, /* 'K' */
+    {0xF0,0x60,0x60,0x60,0x62,0x66,0xFE,0x00}, /* 'L' */
+    {0xC6,0xEE,0xFE,0xFE,0xD6,0xC6,0xC6,0x00}, /* 'M' */
+    {0xC6,0xE6,0xF6,0xDE,0xCE,0xC6,0xC6,0x00}, /* 'N' */
+    {0x7C,0xC6,0xC6,0xC6,0xC6,0xC6,0x7C,0x00}, /* 'O' */
+    {0xFC,0x66,0x66,0x7C,0x60,0x60,0xF0,0x00}, /* 'P' */
+    {0x7C,0xC6,0xC6,0xC6,0xD6,0xDE,0x7C,0x06}, /* 'Q' */
+    {0xFC,0x66,0x66,0x7C,0x6C,0x66,0xE6,0x00}, /* 'R' */
+    {0x7C,0xC6,0x60,0x38,0x0C,0xC6,0x7C,0x00}, /* 'S' */
+    {0x7E,0x5A,0x18,0x18,0x18,0x18,0x3C,0x00}, /* 'T' */
+    {0xC6,0xC6,0xC6,0xC6,0xC6,0xC6,0x7C,0x00}, /* 'U' */
+    {0xC6,0xC6,0xC6,0xC6,0x6C,0x38,0x10,0x00}, /* 'V' */
+    {0xC6,0xC6,0xD6,0xFE,0xFE,0xEE,0xC6,0x00}, /* 'W' */
+    {0xC6,0x6C,0x38,0x38,0x6C,0xC6,0xC6,0x00}, /* 'X' */
+    {0x66,0x66,0x66,0x3C,0x18,0x18,0x3C,0x00}, /* 'Y' */
+    {0xFE,0x86,0x0C,0x18,0x30,0x62,0xFE,0x00}, /* 'Z' */
+    {0x3C,0x30,0x30,0x30,0x30,0x30,0x3C,0x00}, /* '[' */
+    {0xC0,0x60,0x30,0x18,0x0C,0x06,0x02,0x00}, /* '\' */
+    {0x3C,0x0C,0x0C,0x0C,0x0C,0x0C,0x3C,0x00}, /* ']' */
+    {0x10,0x38,0x6C,0xC6,0x00,0x00,0x00,0x00}, /* '^' */
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xFF}, /* '_' */
+    {0x30,0x18,0x0C,0x00,0x00,0x00,0x00,0x00}, /* '`' */
+    {0x00,0x00,0x78,0x0C,0x7C,0xCC,0x76,0x00}, /* 'a' */
+    {0xE0,0x60,0x7C,0x66,0x66,0x66,0xDC,0x00}, /* 'b' */
+    {0x00,0x00,0x7C,0xC6,0xC0,0xC6,0x7C,0x00}, /* 'c' */
+    {0x1C,0x0C,0x7C,0xCC,0xCC,0xCC,0x76,0x00}, /* 'd' */
+    {0x00,0x00,0x7C,0xC6,0xFE,0xC0,0x7C,0x00}, /* 'e' */
+    {0x38,0x6C,0x60,0xF8,0x60,0x60,0xF0,0x00}, /* 'f' */
+    {0x00,0x00,0x76,0xCC,0xCC,0x7C,0x0C,0xF8}, /* 'g' */
+    {0xE0,0x60,0x6C,0x76,0x66,0x66,0xE6,0x00}, /* 'h' */
+    {0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00}, /* 'i' */
+    {0x06,0x00,0x0E,0x06,0x06,0x66,0x66,0x3C}, /* 'j' */
+    {0xE0,0x60,0x66,0x6C,0x78,0x6C,0xE6,0x00}, /* 'k' */
+    {0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0x00}, /* 'l' */
+    {0x00,0x00,0xEC,0xFE,0xD6,0xD6,0xC6,0x00}, /* 'm' */
+    {0x00,0x00,0xDC,0x66,0x66,0x66,0x66,0x00}, /* 'n' */
+    {0x00,0x00,0x7C,0xC6,0xC6,0xC6,0x7C,0x00}, /* 'o' */
+    {0x00,0x00,0xDC,0x66,0x66,0x7C,0x60,0xF0}, /* 'p' */
+    {0x00,0x00,0x76,0xCC,0xCC,0x7C,0x0C,0x1E}, /* 'q' */
+    {0x00,0x00,0xDC,0x76,0x60,0x60,0xF0,0x00}, /* 'r' */
+    {0x00,0x00,0x7C,0xC0,0x7C,0x06,0xFC,0x00}, /* 's' */
+    {0x30,0x30,0xFC,0x30,0x30,0x36,0x1C,0x00}, /* 't' */
+    {0x00,0x00,0xCC,0xCC,0xCC,0xCC,0x76,0x00}, /* 'u' */
+    {0x00,0x00,0xC6,0xC6,0xC6,0x6C,0x38,0x00}, /* 'v' */
+    {0x00,0x00,0xC6,0xD6,0xFE,0xFE,0x6C,0x00}, /* 'w' */
+    {0x00,0x00,0xC6,0x6C,0x38,0x6C,0xC6,0x00}, /* 'x' */
+    {0x00,0x00,0xC6,0xC6,0xC6,0x7E,0x06,0xFC}, /* 'y' */
+    {0x00,0x00,0xFE,0x8C,0x18,0x32,0xFE,0x00}, /* 'z' */
+    {0x0E,0x18,0x18,0x70,0x18,0x18,0x0E,0x00}, /* '{' */
+    {0x18,0x18,0x18,0x00,0x18,0x18,0x18,0x00}, /* '|' */
+    {0x70,0x18,0x18,0x0E,0x18,0x18,0x70,0x00}, /* '}' */
+    {0x76,0xDC,0x00,0x00,0x00,0x00,0x00,0x00}, /* '~' */
+};
+
+static Uint32 map_rgb(SDL_Surface *s, uint8_t r, uint8_t g, uint8_t b)
+{
+    return SDL_MapSurfaceRGB(s, r, g, b);
+}
+
+static void fill_rect(SDL_Surface *s, int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b)
+{
+    SDL_Rect rc = {x, y, w, h};
+    SDL_FillSurfaceRect(s, &rc, map_rgb(s, r, g, b));
+}
+
+static void stroke_rect(SDL_Surface *s, int x, int y, int w, int h, int t, uint8_t r, uint8_t g, uint8_t b)
+{
+    fill_rect(s, x, y, w, t, r, g, b);
+    fill_rect(s, x, y + h - t, w, t, r, g, b);
+    fill_rect(s, x, y, t, h, r, g, b);
+    fill_rect(s, x + w - t, y, t, h, r, g, b);
+}
+
+static void draw_text(SDL_Surface *s, int x, int y, int scale, const char *txt, uint8_t r, uint8_t g, uint8_t b)
+{
+    Uint32 col = map_rgb(s, r, g, b);
+    int cx = x;
+    while (*txt) {
+        unsigned char c = (unsigned char)*txt++;
+        if (c == '\n') {
+            cx = x;
+            y += 10 * scale;
+            continue;
+        }
+        if (c < 0x20 || c > 0x7E) c = '?';
+        const uint8_t *glyph = FONT8X8[c - 0x20];
+        for (int row = 0; row < 8; row++) {
+            uint8_t bits = glyph[row];
+            for (int colbit = 0; colbit < 8; colbit++) {
+                if (bits & (0x80 >> colbit)) {
+                    SDL_Rect px = {cx + colbit * scale, y + row * scale, scale, scale};
+                    SDL_FillSurfaceRect(s, &px, col);
+                }
+            }
+        }
+        cx += 8 * scale;
+    }
+}
+
+typedef struct TitleInfo {
+    const char *id;
+    const char *title;
+    const char *subtitle;
+    char exe_path[1024];
+    char launcher_path[1024];
+    char game_dir[1024];
+    int ready;
+    int has_launcher;
+} TitleInfo;
+
+static void refresh_titles(const char *root_dir, const CollectionConfig *cfg, TitleInfo titles[2])
+{
+    titles[0].id = "ts2";
+    titles[0].title = "TIMESPLITTERS 2";
+    titles[0].subtitle = "Original Xbox (USA) - 0x4553000A";
+    titles[1].id = "tsfp";
+    titles[1].title = "TS: FUTURE PERFECT";
+    titles[1].subtitle = "Original Xbox (USA) - 0x45410066";
+
+    for (int i = 0; i < 2; i++) {
+        collection_resolve_title_paths(
+            root_dir, cfg, titles[i].id,
+            titles[i].exe_path, sizeof(titles[i].exe_path),
+            titles[i].launcher_path, sizeof(titles[i].launcher_path),
+            titles[i].game_dir, sizeof(titles[i].game_dir));
+        titles[i].ready = collection_file_exists(titles[i].exe_path) && collection_dir_exists(titles[i].game_dir);
+        titles[i].has_launcher = collection_file_exists(titles[i].launcher_path);
+    }
+}
+
+static int pt_in(int px, int py, SDL_Rect r)
+{
+    return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
+}
+
+static void cycle_syslink(CollectionConfig *cfg)
+{
+    if (strcmp(cfg->syslink_mode, "off") == 0) snprintf(cfg->syslink_mode, sizeof(cfg->syslink_mode), "host");
+    else if (strcmp(cfg->syslink_mode, "host") == 0) snprintf(cfg->syslink_mode, sizeof(cfg->syslink_mode), "join");
+    else if (strcmp(cfg->syslink_mode, "join") == 0) snprintf(cfg->syslink_mode, sizeof(cfg->syslink_mode), "udp");
+    else snprintf(cfg->syslink_mode, sizeof(cfg->syslink_mode), "off");
+}
+
+static void launch_and_wait(SDL_Window *win, const char *cfg_path, const CollectionConfig *raw_cfg,
+                            const char *exe, const char *game_dir, char *status_msg, size_t status_sz)
+{
+    CollectionConfig eff;
+    collection_effective_config(raw_cfg, &eff);
+    collection_config_save(cfg_path, raw_cfg);
+    SDL_HideWindow(win);
+    int rc = collection_launch_title(exe, game_dir, &eff);
+    SDL_ShowWindow(win);
+    SDL_RaiseWindow(win);
+    if (rc == 0)
+        snprintf(status_msg, status_sz, "Returned from session cleanly (exit 0).");
+    else
+        snprintf(status_msg, status_sz, "Session exited with code %d.", rc);
+}
+
+int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg)
+{
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        SDL_Log("SDL_Init failed: %s", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Window *win = SDL_CreateWindow("TimeSplitters 2 & 3 Collection Hub", 960, 600, 0);
+    if (!win) {
+        SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    TitleInfo titles[2];
+    refresh_titles(root_dir, cfg, titles);
+
+    SDL_Gamepad *pad = NULL;
+    int count = 0;
+    SDL_JoystickID *joys = SDL_GetGamepads(&count);
+    if (joys && count > 0) pad = SDL_OpenGamepad(joys[0]);
+    if (joys) SDL_free(joys);
+
+    /* Focus indices: 0 = TS2 Play, 1 = TS2 Settings, 2 = TSFP Play, 3 = TSFP Settings,
+       4 = Mode, 5 = Res, 6 = Wide, 7 = Interp, 8 = Restorations, 9 = SysLink */
+    int focus = 0;
+    int running = 1;
+    int mx = 0, my = 0;
+    char status_msg[256] = "Select a title to play, or press Tab / X to toggle XLink-Safe Mode.";
+
+    const SDL_Rect btn_play[2] = {{64, 272, 200, 44}, {516, 272, 200, 44}};
+    const SDL_Rect btn_sett[2] = {{280, 272, 164, 44}, {732, 272, 164, 44}};
+    const SDL_Rect btn_opts[6] = {
+        {44,  388, 280, 52},
+        {340, 388, 280, 52},
+        {636, 388, 280, 52},
+        {44,  456, 280, 52},
+        {340, 456, 280, 52},
+        {636, 456, 280, 52},
+    };
+
+    while (running) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_EVENT_QUIT) {
+                running = 0;
+            } else if (ev.type == SDL_EVENT_GAMEPAD_ADDED && !pad) {
+                pad = SDL_OpenGamepad(ev.gdevice.which);
+            } else if (ev.type == SDL_EVENT_MOUSE_MOTION) {
+                mx = (int)ev.motion.x;
+                my = (int)ev.motion.y;
+            } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                int cx = (int)ev.button.x, cy = (int)ev.button.y;
+                for (int i = 0; i < 2; i++) {
+                    if (pt_in(cx, cy, btn_play[i])) {
+                        focus = i * 2;
+                        if (titles[i].ready)
+                            launch_and_wait(win, cfg_path, cfg, titles[i].exe_path, titles[i].game_dir, status_msg, sizeof(status_msg));
+                        else
+                            snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[i].title);
+                    } else if (pt_in(cx, cy, btn_sett[i])) {
+                        focus = i * 2 + 1;
+                        if (titles[i].has_launcher)
+                            launch_and_wait(win, cfg_path, cfg, titles[i].launcher_path, titles[i].game_dir, status_msg, sizeof(status_msg));
+                        else
+                            snprintf(status_msg, sizeof(status_msg), "%s settings launcher not found.", titles[i].title);
+                    }
+                }
+                for (int i = 0; i < 6; i++) {
+                    if (pt_in(cx, cy, btn_opts[i])) {
+                        focus = 4 + i;
+                        if (i == 0) cfg->xlink_safe = !cfg->xlink_safe;
+                        else if (i == 1) cfg->res_scale = (cfg->res_scale >= 8) ? 1 : cfg->res_scale * 2;
+                        else if (i == 2) cfg->widescreen = !cfg->widescreen;
+                        else if (i == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
+                        else if (i == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
+                        else if (i == 5) cycle_syslink(cfg);
+                        collection_config_save(cfg_path, cfg);
+                    }
+                }
+            } else if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                int activate = 0;
+                if (ev.type == SDL_EVENT_KEY_DOWN) {
+                    SDL_Keycode k = ev.key.key;
+                    if (k == SDLK_ESCAPE) running = 0;
+                    else if (k == SDLK_TAB) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
+                    else if (k == SDLK_RIGHT) focus = (focus + 1) % 10;
+                    else if (k == SDLK_LEFT) focus = (focus + 9) % 10;
+                    else if (k == SDLK_DOWN) focus = (focus < 4) ? 4 : (focus < 7 ? focus + 3 : focus);
+                    else if (k == SDLK_UP) focus = (focus >= 7) ? focus - 3 : (focus >= 4 ? 0 : focus);
+                    else if (k == SDLK_RETURN || k == SDLK_SPACE) activate = 1;
+                } else {
+                    Uint8 b = ev.gbutton.button;
+                    if (b == SDL_GAMEPAD_BUTTON_EAST) running = 0;
+                    else if (b == SDL_GAMEPAD_BUTTON_WEST) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) focus = (focus + 1) % 10;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) focus = (focus + 9) % 10;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) focus = (focus < 4) ? 4 : (focus < 7 ? focus + 3 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) focus = (focus >= 7) ? focus - 3 : (focus >= 4 ? 0 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_SOUTH) activate = 1;
+                }
+
+                if (activate) {
+                    if (focus == 0 || focus == 2) {
+                        int idx = focus / 2;
+                        if (titles[idx].ready)
+                            launch_and_wait(win, cfg_path, cfg, titles[idx].exe_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
+                        else
+                            snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[idx].title);
+                    } else if (focus == 1 || focus == 3) {
+                        int idx = focus / 2;
+                        if (titles[idx].has_launcher)
+                            launch_and_wait(win, cfg_path, cfg, titles[idx].launcher_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
+                    } else {
+                        int oi = focus - 4;
+                        if (oi == 0) cfg->xlink_safe = !cfg->xlink_safe;
+                        else if (oi == 1) cfg->res_scale = (cfg->res_scale >= 8) ? 1 : cfg->res_scale * 2;
+                        else if (oi == 2) cfg->widescreen = !cfg->widescreen;
+                        else if (oi == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
+                        else if (oi == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
+                        else if (oi == 5) cycle_syslink(cfg);
+                        collection_config_save(cfg_path, cfg);
+                    }
+                }
+            }
+        }
+
+        CollectionConfig eff;
+        collection_effective_config(cfg, &eff);
+
+        SDL_Surface *s = SDL_GetWindowSurface(win);
+        if (s) {
+            /* Background */
+            fill_rect(s, 0, 0, 960, 600, 16, 20, 30);
+            /* Top header */
+            fill_rect(s, 0, 0, 960, 76, 22, 28, 42);
+            fill_rect(s, 0, 76, 960, 2, 48, 62, 92);
+            draw_text(s, 36, 20, 2, "TIMESPLITTERS 2 & 3 COLLECTION", 238, 244, 255);
+            draw_text(s, 36, 46, 1, "All-Xbox Unified Static Recompilation Hub", 145, 165, 200);
+
+            /* Mode badge */
+            if (eff.xlink_safe) {
+                fill_rect(s, 650, 18, 274, 38, 74, 52, 16);
+                stroke_rect(s, 650, 18, 274, 38, 2, 245, 178, 56);
+                draw_text(s, 666, 30, 1, "XLINK-SAFE (60HZ RETAIL)", 255, 214, 120);
+            } else {
+                fill_rect(s, 650, 18, 274, 38, 16, 62, 66);
+                stroke_rect(s, 650, 18, 274, 38, 2, 56, 214, 198);
+                draw_text(s, 672, 30, 1, "MODERN / ULTIMATE EDITION", 130, 245, 232);
+            }
+
+            /* Two Game Cards */
+            for (int i = 0; i < 2; i++) {
+                int cx = (i == 0) ? 44 : 496;
+                fill_rect(s, cx, 108, 420, 236, 24, 31, 46);
+                stroke_rect(s, cx, 108, 420, 236, 2, 54, 70, 102);
+
+                draw_text(s, cx + 22, 130, 2, titles[i].title, 240, 246, 255);
+                draw_text(s, cx + 22, 160, 1, titles[i].subtitle, 150, 170, 205);
+
+                if (titles[i].ready) {
+                    fill_rect(s, cx + 22, 190, 92, 22, 22, 74, 48);
+                    draw_text(s, cx + 34, 197, 1, "READY", 110, 240, 165);
+                } else {
+                    fill_rect(s, cx + 22, 190, 110, 22, 84, 28, 32);
+                    draw_text(s, cx + 32, 197, 1, "MISSING", 255, 145, 145);
+                }
+                draw_text(s, cx + 22, 228, 1, "60Hz + Interp | Widescreen | System Link", 135, 155, 190);
+
+                /* PLAY button */
+                int p_focus = (focus == i * 2) || pt_in(mx, my, btn_play[i]);
+                fill_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h,
+                          titles[i].ready ? (p_focus ? 38 : 26) : 55,
+                          titles[i].ready ? (p_focus ? 156 : 120) : 55,
+                          titles[i].ready ? (p_focus ? 112 : 86) : 65);
+                if (p_focus) stroke_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h, 2, 255, 255, 255);
+                draw_text(s, btn_play[i].x + 62, btn_play[i].y + 14, 2, "PLAY", 255, 255, 255);
+
+                /* SETTINGS button */
+                int s_focus = (focus == i * 2 + 1) || pt_in(mx, my, btn_sett[i]);
+                fill_rect(s, btn_sett[i].x, btn_sett[i].y, btn_sett[i].w, btn_sett[i].h,
+                          s_focus ? 58 : 42, s_focus ? 72 : 52, s_focus ? 102 : 76);
+                if (s_focus) stroke_rect(s, btn_sett[i].x, btn_sett[i].y, btn_sett[i].w, btn_sett[i].h, 2, 200, 220, 255);
+                draw_text(s, btn_sett[i].x + 36, btn_sett[i].y + 18, 1, "SETTINGS", 225, 235, 250);
+            }
+
+            /* Config Section Header */
+            draw_text(s, 44, 366, 1, "SHARED COLLECTION SETTINGS (CLICK OR ENTER TO CYCLE)", 160, 180, 215);
+
+            char labels[6][64];
+            snprintf(labels[0], sizeof(labels[0]), "MODE: %s", eff.xlink_safe ? "XLINK-SAFE" : "MODERN");
+            snprintf(labels[1], sizeof(labels[1]), "RES SCALE: %dx", eff.res_scale);
+            snprintf(labels[2], sizeof(labels[2]), "WIDESCREEN: %s", eff.widescreen ? "ON (16:9)" : "OFF (4:3)");
+            snprintf(labels[3], sizeof(labels[3]), "INTERP: %dx (%d Hz)", eff.interp_factor, 60 * eff.interp_factor);
+            snprintf(labels[4], sizeof(labels[4]), "RESTORATIONS: %s",
+                     eff.xlink_safe ? "LOCKED OFF" : (eff.enable_restorations ? "ON" : "OFF"));
+            snprintf(labels[5], sizeof(labels[5]), "SYSLINK: %s", eff.syslink_mode);
+
+            for (int i = 0; i < 6; i++) {
+                int o_focus = (focus == 4 + i) || pt_in(mx, my, btn_opts[i]);
+                fill_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,
+                          o_focus ? 42 : 28, o_focus ? 54 : 36, o_focus ? 80 : 54);
+                stroke_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,
+                            o_focus ? 2 : 1, o_focus ? 180 : 60, o_focus ? 210 : 78, o_focus ? 255 : 112);
+                draw_text(s, btn_opts[i].x + 16, btn_opts[i].y + 20, 1, labels[i], 232, 240, 252);
+            }
+
+            /* Status + Footer */
+            fill_rect(s, 0, 536, 960, 64, 12, 15, 22);
+            draw_text(s, 36, 548, 1, status_msg, 185, 210, 245);
+            draw_text(s, 36, 572, 1, "Controls: Mouse Click | Arrows+Enter | Tab: XLink-Safe | Gamepad A/X/B | Esc: Quit", 115, 132, 165);
+
+            SDL_UpdateWindowSurface(win);
+        }
+        SDL_Delay(16);
+    }
+
+    if (pad) SDL_CloseGamepad(pad);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+    return 0;
+}

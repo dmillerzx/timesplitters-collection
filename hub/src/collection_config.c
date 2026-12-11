@@ -5,6 +5,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#define PATH_SEP '\\'
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define PATH_SEP '/'
+#endif
+
 static void copy_str(char *dst, size_t dst_sz, const char *src)
 {
     if (!dst || dst_sz == 0)
@@ -27,6 +37,253 @@ static char *trim_ws(char *s)
     while (end > s && isspace((unsigned char)*end))
         *end-- = '\0';
     return s;
+}
+
+static int is_abs_path(const char *p)
+{
+    if (!p || !*p)
+        return 0;
+#ifdef _WIN32
+    if (isalpha((unsigned char)p[0]) && p[1] == ':')
+        return 1;
+    if ((p[0] == '\\' && p[1] == '\\') || (p[0] == '/' && p[1] == '/'))
+        return 1;
+    return 0;
+#else
+    return p[0] == '/';
+#endif
+}
+
+static void join_path(char *out, size_t out_sz, const char *base, const char *rel)
+{
+    size_t len;
+    if (!out || out_sz == 0)
+        return;
+    if (!base || !*base || is_abs_path(rel)) {
+        copy_str(out, out_sz, rel);
+        return;
+    }
+    len = strlen(base);
+    if (base[len - 1] == '/' || base[len - 1] == '\\')
+        snprintf(out, out_sz, "%s%s", base, rel);
+    else
+        snprintf(out, out_sz, "%s%c%s", base, PATH_SEP, rel);
+}
+
+int collection_file_exists(const char *path)
+{
+    if (!path || !*path)
+        return 0;
+#ifdef _WIN32
+    {
+        DWORD attr = GetFileAttributesA(path);
+        return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+    }
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+#endif
+}
+
+int collection_dir_exists(const char *path)
+{
+    if (!path || !*path)
+        return 0;
+#ifdef _WIN32
+    {
+        DWORD attr = GetFileAttributesA(path);
+        return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+    }
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+int collection_exe_dir(char *out, size_t out_sz)
+{
+    char buf[1024];
+    char *slash;
+    char *bslash;
+    char *sep;
+
+    if (!out || out_sz == 0)
+        return 0;
+#ifdef _WIN32
+    {
+        DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)sizeof(buf));
+        if (n == 0 || n >= sizeof(buf)) {
+            copy_str(out, out_sz, ".");
+            return 0;
+        }
+    }
+#else
+    {
+        ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+        if (n <= 0) {
+            copy_str(out, out_sz, ".");
+            return 0;
+        }
+        buf[n] = '\0';
+    }
+#endif
+    slash = strrchr(buf, '/');
+    bslash = strrchr(buf, '\\');
+    sep = (slash > bslash) ? slash : bslash;
+    if (sep)
+        *sep = '\0';
+    else
+        copy_str(buf, sizeof(buf), ".");
+    copy_str(out, out_sz, buf);
+    return 1;
+}
+
+int collection_find_root(const char *exe_dir, char *out, size_t out_sz)
+{
+    char cur[1024];
+    int depth;
+
+    if (!out || out_sz == 0)
+        return 0;
+    copy_str(cur, sizeof(cur), (exe_dir && *exe_dir) ? exe_dir : ".");
+
+    for (depth = 0; depth < 5; depth++) {
+        char probe1[1024];
+        char probe2[1024];
+        char probe3[1024];
+        char *slash;
+        char *bslash;
+        char *sep;
+
+        join_path(probe1, sizeof(probe1), cur, "build/ts2/Release/ts2_recomp.exe");
+        join_path(probe2, sizeof(probe2), cur, "private/games/ts2/default.xbe");
+        join_path(probe3, sizeof(probe3), cur, "ts2_recomp.exe");
+        if (collection_file_exists(probe1) || collection_file_exists(probe2) || collection_file_exists(probe3)) {
+            copy_str(out, out_sz, cur);
+            return 1;
+        }
+
+        slash = strrchr(cur, '/');
+        bslash = strrchr(cur, '\\');
+        sep = (slash > bslash) ? slash : bslash;
+        if (!sep || sep == cur)
+            break;
+#ifdef _WIN32
+        if (sep == cur + 2 && cur[1] == ':')
+            break;
+#endif
+        *sep = '\0';
+    }
+
+    copy_str(out, out_sz, (exe_dir && *exe_dir) ? exe_dir : ".");
+    return 0;
+}
+
+void collection_resolve_title_paths(
+    const char *root,
+    const CollectionConfig *cfg,
+    const char *title_id,
+    char *exe_out, size_t exe_sz,
+    char *launcher_out, size_t launcher_sz,
+    char *game_dir_out, size_t game_sz)
+{
+    int is_ts2 = (title_id && strcmp(title_id, "ts2") == 0);
+    const char *base_root = (root && *root) ? root : ".";
+#ifdef _WIN32
+    const char *exe_mono = is_ts2 ? "build\\ts2\\Release\\ts2_recomp.exe" : "build\\tsfp\\Release\\tsfp_recomp.exe";
+    const char *exe_port = is_ts2 ? "ts2_recomp.exe" : "tsfp_recomp.exe";
+    const char *lch_mono = is_ts2 ? "build\\ts2\\Release\\ts2_recomp_launcher.exe" : "build\\tsfp\\Release\\tsfp_recomp_launcher.exe";
+    const char *lch_port = is_ts2 ? "ts2_recomp_launcher.exe" : "tsfp_recomp_launcher.exe";
+#else
+    const char *exe_mono = is_ts2 ? "build/ts2/Release/ts2_recomp" : "build/tsfp/Release/tsfp_recomp";
+    const char *exe_port = is_ts2 ? "ts2_recomp" : "tsfp_recomp";
+    const char *lch_mono = is_ts2 ? "build/ts2/Release/ts2_recomp_launcher" : "build/tsfp/Release/tsfp_recomp_launcher";
+    const char *lch_port = is_ts2 ? "ts2_recomp_launcher" : "tsfp_recomp_launcher";
+#endif
+
+    if (exe_out && exe_sz > 0) {
+        char cand_port[1024];
+        join_path(cand_port, sizeof(cand_port), base_root, exe_port);
+        if (collection_file_exists(cand_port))
+            copy_str(exe_out, exe_sz, cand_port);
+        else
+            join_path(exe_out, exe_sz, base_root, exe_mono);
+    }
+
+    if (launcher_out && launcher_sz > 0) {
+        char cand_port[1024];
+        join_path(cand_port, sizeof(cand_port), base_root, lch_port);
+        if (collection_file_exists(cand_port))
+            copy_str(launcher_out, launcher_sz, cand_port);
+        else
+            join_path(launcher_out, launcher_sz, base_root, lch_mono);
+    }
+
+    if (game_dir_out && game_sz > 0) {
+        const char *rel = is_ts2 ? (cfg ? cfg->ts2_game_dir : "private/games/ts2")
+                                 : (cfg ? cfg->tsfp_game_dir : "private/games/tsfp");
+        char cand[1024];
+        join_path(cand, sizeof(cand), base_root, rel);
+        if (collection_dir_exists(cand)) {
+            copy_str(game_dir_out, game_sz, cand);
+        } else {
+            const char *port_rel = is_ts2 ? "games/ts2" : "games/tsfp";
+            char cand_port[1024];
+            join_path(cand_port, sizeof(cand_port), base_root, port_rel);
+            copy_str(game_dir_out, game_sz, collection_dir_exists(cand_port) ? cand_port : cand);
+        }
+    }
+}
+
+static void set_env_var(const char *k, const char *v)
+{
+    if (!v || !*v)
+        return;
+#ifdef _WIN32
+    _putenv_s(k, v);
+#else
+    setenv(k, v, 1);
+#endif
+}
+
+int collection_launch_title(const char *exe_path, const char *game_dir, const CollectionConfig *eff_cfg)
+{
+    if (!exe_path || !*exe_path)
+        return 1;
+    if (game_dir && *game_dir)
+        set_env_var("RECOMP_GAME_DIR", game_dir);
+    if (eff_cfg && strcmp(eff_cfg->syslink_mode, "off") != 0 && *eff_cfg->syslink_mode) {
+        set_env_var("RECOMP_SYSLINK", eff_cfg->syslink_mode);
+        set_env_var("RECOMP_SYSLINK_HOST", eff_cfg->syslink_host);
+    }
+    if (eff_cfg && *eff_cfg->xbox_lan_key_path)
+        set_env_var("RECOMP_XBOX_LAN_KEY", eff_cfg->xbox_lan_key_path);
+
+#ifdef _WIN32
+    {
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        DWORD exit_code = 0;
+
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        if (!CreateProcessA(exe_path, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+            fprintf(stderr, "error: failed to launch %s (Win32 error %lu)\n", exe_path, GetLastError());
+            return 1;
+        }
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        GetExitCodeProcess(pi.hProcess, &exit_code);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return (int)exit_code;
+    }
+#else
+    {
+        char cmd[1024];
+        snprintf(cmd, sizeof(cmd), "\"%s\"", exe_path);
+        return system(cmd);
+    }
+#endif
 }
 
 void collection_config_defaults(CollectionConfig *cfg)

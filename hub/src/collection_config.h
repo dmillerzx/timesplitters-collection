@@ -1,6 +1,8 @@
 #ifndef COLLECTION_CONFIG_H
 #define COLLECTION_CONFIG_H
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -29,6 +31,22 @@ void collection_effective_config(const CollectionConfig *in, CollectionConfig *o
 /* Load/save portable collection.ini. Returns 1 on success, 0 on I/O failure. */
 int collection_config_load(const char *path, CollectionConfig *cfg);
 int collection_config_save(const char *path, const CollectionConfig *cfg);
+
+/* Filesystem & dynamic repo/portable path helpers. */
+int collection_file_exists(const char *path);
+int collection_dir_exists(const char *path);
+int collection_exe_dir(char *out, size_t out_sz);
+int collection_find_root(const char *exe_dir, char *out, size_t out_sz);
+void collection_resolve_title_paths(
+    const char *root,
+    const CollectionConfig *cfg,
+    const char *title_id,
+    char *exe_out, size_t exe_sz,
+    char *launcher_out, size_t launcher_sz,
+    char *game_dir_out, size_t game_sz);
+
+/* Launch a title process synchronously with RECOMP_* env vars applied. */
+int collection_launch_title(const char *exe_path, const char *game_dir, const CollectionConfig *eff_cfg);
 
 #ifdef __cplusplus
 }
