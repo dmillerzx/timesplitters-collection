@@ -10,6 +10,9 @@ Use this file to resume immediately in a new session or on a different model wit
 - **Patches Applied to `external/DirectXbox-Recomp`** (reproducible under `patches/directxbox-recomp/`):
   1. [`0001-fix-xaudio2-com-race-and-gain.patch`](../patches/directxbox-recomp/0001-fix-xaudio2-com-race-and-gain.patch) — Fixes ~30% XAudio2 `CoInitializeEx` `RPC_E_CHANGED_MODE` init failure and raises `RECOMP_AUDIO_GAIN` ceiling to `2.0`.
   2. [`0002-winmm-ble-xbox-pad-fallback.patch`](../patches/directxbox-recomp/0002-winmm-ble-xbox-pad-fallback.patch) — Adds Windows `winmm` (`joyGetPosEx`) fallback in `recomp_pad.c` for Bluetooth LE Xbox One controllers (`VID 0x045E, PID 0x0B20`) skipped by SDL3 HIDAPI/XInput.
+  3. [`0001-win32-hidapi-allow-ble-xboxone.patch`](../patches/sdl3/0001-win32-hidapi-allow-ble-xboxone.patch) — Allows SDL3's HIDAPI Xbox One driver to attach to Bluetooth `\\?\HID#` endpoints on Windows (full 6-axis + independent `LT`/`RT` triggers + rumble; verified `pad 1 connected: Xbox One S Controller`).
+- **XMV Cutscene Playback:** [`scripts/fetch_ffmpeg.ps1`](../scripts/fetch_ffmpeg.ps1) installs BtbN FFmpeg LGPL shared build into `external/DirectXbox-Recomp/third_party/ffmpeg` (`xbox_video: XMV movies through FFmpeg`).
+- **Disc Cut-Content Audit:** [`scripts/inspect_paks.py`](../scripts/inspect_paks.py) & [`DISC_CUT_CONTENT_AUDIT.md`](DISC_CUT_CONTENT_AUDIT.md) (verified 68 TS2 PAKs / 318 character meshes / 3 Gothic tileset refs; 403 TSFP PAKs / 6 MapMaker tilesets).
 
 ### Component Build & Test Status
 

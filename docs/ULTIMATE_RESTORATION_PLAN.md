@@ -42,7 +42,7 @@ Community reverse-engineering (notably on the PS2 *Crystal Cut* project) documen
 
 ## 4. Verified NTSC-U Xbox Disc Manifest Inventory
 
-Read-only inventory of the extracted NTSC-U Xbox dumps confirms the expected `.pak` and `.xmv` layouts are intact for Phase 1/4 restoration auditing:
+Read-only inventory of the extracted NTSC-U Xbox dumps confirms the expected `.pak` and `.xmv` layouts are intact for Phase 1/4 restoration auditing (full TOC audit in [`DISC_CUT_CONTENT_AUDIT.md`](DISC_CUT_CONTENT_AUDIT.md)):
 
 - **TimeSplitters 2 (`0x4553000A`, Entry `0x001CEF99`):**
   - `data/`: 25 `.pak` files (`anim.pak`, `anim_md.pak`, `anim_mg.pak`, `anim_nt.pak`, `anim_rb.pak`, `anim_z.pak`, `chr.pak`, `chrinc.pak`, 13 `cs_l_*.pak` cutscenes, `demos.pak`, `fe_anim.pak`, `gun.pak`, `sounds.pak`).
