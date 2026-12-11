@@ -40,7 +40,22 @@ Community reverse-engineering (notably on the PS2 *Crystal Cut* project) documen
 
 ---
 
-## 4. Implementation Workflow (Phase 1 → Phase 4)
+## 4. Verified NTSC-U Xbox Disc Manifest Inventory
+
+Read-only inventory of the extracted NTSC-U Xbox dumps confirms the expected `.pak` and `.xmv` layouts are intact for Phase 1/4 restoration auditing:
+
+- **TimeSplitters 2 (`0x4553000A`, Entry `0x001CEF99`):**
+  - `data/`: 25 `.pak` files (`anim.pak`, `anim_md.pak`, `anim_mg.pak`, `anim_nt.pak`, `anim_rb.pak`, `anim_z.pak`, `chr.pak`, `chrinc.pak`, 13 `cs_l_*.pak` cutscenes, `demos.pak`, `fe_anim.pak`, `gun.pak`, `sounds.pak`).
+  - `data/arcade/`: 28 `.pak` files (`l_100.pak`–`l_106.pak` + 21 `l_*_AR.pak` arena/level paks).
+- **TimeSplitters: Future Perfect (`0x45410066`, Entry `0x0038024D`):**
+  - `pak/arcade/`: 21 `.pak` files (`l_100.pak`–`l_106.pak` + 16 `l_*_ar.pak`), plus 19 `pak/arcademem/` paks.
+  - `pak/challenge/`: 21 `.pak` files (`l_60_ch.pak`–`l_80_ch.pak`) + `pak/challengemem/`.
+  - `pak/story/`: 14 `.pak` files + `pak/storymem/`, `pak/anim/` + `pak/anim/gun/`, `pak/stream/lv100/tileset/tileset1.pak`–`tileset6.pak`, `musicts.pak`, `sounds_*.pak`.
+  - `xmv/`: 6 `.xmv` video files.
+
+---
+
+## 5. Implementation Workflow (Phase 1 → Phase 4)
 
 1. **Disc Manifest Inventory (Read-Only):** After lifting TS2 and TSFP from the user's NTSC-U Xbox ISOs, run a read-only `.pak` / string-table inventory script to confirm exactly which cut maps, characters, tilesets, and modes are physically present on the Xbox discs.
 2. **XBE Offset & Seed Mapping:** Map each verified item to its `default.xbe` table address and add clean, toggleable hooks in `titles/ts2/` and `titles/tsfp/` (`recomp_manual.c` / runtime patches).

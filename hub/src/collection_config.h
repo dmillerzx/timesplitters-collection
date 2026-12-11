@@ -1,0 +1,37 @@
+#ifndef COLLECTION_CONFIG_H
+#define COLLECTION_CONFIG_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct CollectionConfig {
+    int xlink_safe;          /* 1 = Retail XLink Kai safe mode, 0 = Modern/Collection mode */
+    int sim_hz;              /* Simulation tick rate (forced to 60 in XLink-Safe mode) */
+    int interp_factor;       /* Renderer frame interpolation (1=off, 2=120Hz, 3=180Hz, 4=240Hz) */
+    int widescreen;          /* 1 = true 16:9+ widescreen, 0 = 4:3 */
+    int res_scale;           /* Internal resolution scale (1..8) */
+    int enable_restorations; /* 1 = enable Ultimate Edition cut-content restorations (forced 0 in XLink-Safe) */
+    char syslink_mode[16];   /* off | host | join | udp */
+    char syslink_host[128];  /* host IP or host:port for join/udp */
+    char xbox_lan_key_path[512];
+    char ts2_game_dir[512];
+    char tsfp_game_dir[512];
+} CollectionConfig;
+
+/* Initialize config with safe defaults. */
+void collection_config_defaults(CollectionConfig *cfg);
+
+/* Compute effective runtime config: enforces XLink-Safe invariants (sim_hz=60, enable_restorations=0)
+ * while preserving client-side enhancements (res_scale, widescreen, interp_factor). */
+void collection_effective_config(const CollectionConfig *in, CollectionConfig *out);
+
+/* Load/save portable collection.ini. Returns 1 on success, 0 on I/O failure. */
+int collection_config_load(const char *path, CollectionConfig *cfg);
+int collection_config_save(const char *path, const CollectionConfig *cfg);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COLLECTION_CONFIG_H */
