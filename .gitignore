@@ -1,0 +1,33 @@
+# Build & IDE outputs
+build/
+out/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.vs/
+.vscode/
+CMakeUserPresets.json
+
+# Game dumps, extracted assets, keys & lifted code (STRICT BYOD)
+private/
+games/
+*.iso
+*.xiso
+*.xbe
+*.pak
+*.xmv
+keys.ini
+**/recomp/gen/
+**/ts2_region.h
+
+# Platform packages & signing material
+*.apk
+*.aab
+*.msix
+*.appx
+*.appxbundle
+*.cer
+*.pfx
+*.jks
+*.keystore

@@ -1,0 +1,6 @@
+[submodule "external/DirectXbox-Recomp"]
+	path = external/DirectXbox-Recomp
+	url = https://github.com/phobos665/DirectXbox-Recomp.git
+[submodule "external/split2-recomp"]
+	path = external/split2-recomp
+	url = https://github.com/phobos665/split2-recomp.git
