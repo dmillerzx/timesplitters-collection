@@ -1,6 +1,7 @@
 """Lift and build TimeSplitters: Future Perfect (Xbox) into build/tsfp without dirtying external/."""
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -28,6 +29,15 @@ def run(argv) -> bool:
     return subprocess.run([str(a) for a in argv]).returncode == 0
 
 
+THUNK_STREAM_SYMBOLS = {
+    "IDirectSoundStream_SetFrequency",
+    "IDirectSoundStream_SetMixBins",
+    "IDirectSoundStream_SetMixBinVolumes_8",
+    "IDirectSoundStream_SetRolloffCurve",
+    "IDirectSoundStream_SetI3DL2Source",
+}
+
+
 def find_xbsdb_cli() -> Path | None:
     base = TOOLKIT / "third_party" / "XbSymbolDatabase" / "build"
     for p in base.rglob("XbSymbolDatabaseCLI.exe"):
@@ -35,10 +45,57 @@ def find_xbsdb_cli() -> Path | None:
     return None
 
 
-def ensure_xdk_symbols(xbe: Path) -> bool:
+def resolve_dsound_stream_thunks(xbe: Path, sym_json: Path) -> bool:
+    """Resolve 5-byte E9 rel32 tail-jump thunks on IDirectSoundStream_* to their
+    CDirectSoundStream_* targets inside the DSOUND section so hle.py binds them."""
+    xbe_bytes = xbe.read_bytes()
+    base = int.from_bytes(xbe_bytes[0x104:0x108], "little")
+    num_sec = int.from_bytes(xbe_bytes[0x11C:0x120], "little")
+    sec_hdr_off = int.from_bytes(xbe_bytes[0x120:0x124], "little") - base
+    dsound_sec = None
+    for i in range(num_sec):
+        o = sec_hdr_off + i * 0x38
+        vaddr = int.from_bytes(xbe_bytes[o + 4 : o + 8], "little")
+        raddr = int.from_bytes(xbe_bytes[o + 12 : o + 16], "little")
+        rsize = int.from_bytes(xbe_bytes[o + 16 : o + 20], "little")
+        name_off = int.from_bytes(xbe_bytes[o + 20 : o + 24], "little") - base
+        if 0 <= name_off < len(xbe_bytes):
+            end = xbe_bytes.find(b"\x00", name_off, name_off + 32)
+            sname = xbe_bytes[name_off : (end if end != -1 else name_off + 32)].decode("ascii", "ignore")
+            if sname == "DSOUND":
+                dsound_sec = (vaddr, raddr, rsize)
+                break
+    if not dsound_sec:
+        return False
+    ds_va, ds_raw, ds_size = dsound_sec
+
+    data = json.loads(sym_json.read_text(encoding="utf-8"))
+    syms = data.get("symbols", [])
+    changed = 0
+    for s in syms:
+        name = s.get("name")
+        if name not in THUNK_STREAM_SYMBOLS:
+            continue
+        va = s.get("address", 0)
+        if not (ds_va <= va < ds_va + ds_size - 5):
+            continue
+        off = ds_raw + (va - ds_va)
+        if xbe_bytes[off] == 0xE9:
+            rel32 = int.from_bytes(xbe_bytes[off + 1 : off + 5], "little", signed=True)
+            target = va + 5 + rel32
+            if ds_va <= target < ds_va + ds_size:
+                print(f"resolved 5-byte thunk {name}: 0x{va:08X} -> 0x{target:08X}")
+                s["address"] = target
+                changed += 1
+    if changed:
+        sym_json.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return changed > 0
+
+
+def ensure_xdk_symbols(xbe: Path, refresh: bool = False) -> bool:
     out_json = xbe.with_name("default_xdk_symbols.json")
-    if out_json.is_file():
-        return True
+    if out_json.is_file() and not refresh:
+        return resolve_dsound_stream_thunks(xbe, out_json) or True
     cli = find_xbsdb_cli()
     if not cli:
         print("error: XbSymbolDatabaseCLI.exe not found; build XbSymbolDatabase first.", file=sys.stderr)
@@ -49,6 +106,7 @@ def ensure_xdk_symbols(xbe: Path) -> bool:
     cmd.append(xbe)
     if not run(cmd):
         return False
+    resolve_dsound_stream_thunks(xbe, out_json)
     print(f"wrote XDK + XMV symbols -> {out_json}")
     return True
 
@@ -58,6 +116,7 @@ def main() -> int:
     ap.add_argument("--game", default=str(ROOT / "private" / "games" / "tsfp"),
                     help="folder holding TSFP default.xbe (default: private/games/tsfp)")
     ap.add_argument("--relift", action="store_true", help="re-lift even if generated C exists")
+    ap.add_argument("--refresh-symbols", action="store_true", help="re-scan XDK symbols before lifting")
     ap.add_argument("--no-build", action="store_true", help="lift only")
     ap.add_argument("--config", default="Release", help="CMake build configuration (default: Release)")
     args = ap.parse_args()
@@ -69,8 +128,10 @@ def main() -> int:
     if not (TOOLKIT / "scripts" / "recompile.py").is_file():
         return fail("external/DirectXbox-Recomp submodule is missing")
 
+    if str(TOOLKIT) not in sys.path:
+        sys.path.insert(0, str(TOOLKIT))
     os.environ["PYTHONPATH"] = str(TOOLKIT) + os.pathsep + os.environ.get("PYTHONPATH", "")
-    if not ensure_xdk_symbols(xbe):
+    if not ensure_xdk_symbols(xbe, refresh=args.refresh_symbols):
         return 1
 
     lifted = GEN_DIR.is_dir() and any(GEN_DIR.glob("*.c"))
