@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Idempotently applies or verifies patches in patches/directxbox-recomp/ against external/DirectXbox-Recomp.
+    Idempotently applies or verifies patches in patches/ against external submodules.
 #>
 [CmdletBinding()]
 param(
@@ -9,36 +9,40 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$subDir = Join-Path $repoRoot "external\DirectXbox-Recomp"
-$patchDir = Join-Path $repoRoot "patches\directxbox-recomp"
 
-if (-not (Test-Path $patchDir)) {
-    Write-Host "No patch directory found at $patchDir."
-    exit 0
-}
+$targets = @(
+    @{ SubDir = "external\DirectXbox-Recomp"; PatchDir = "patches\directxbox-recomp" },
+    @{ SubDir = "external\DirectXbox-Recomp\third_party\SDL"; PatchDir = "patches\sdl3" }
+)
 
-$patches = Get-ChildItem $patchDir -Filter "*.patch" | Sort-Object Name
-foreach ($p in $patches) {
-    $null = git -C $subDir apply --reverse --check $p.FullName 2>$null
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "[OK] Already applied: $($p.Name)" -ForegroundColor Green
-        continue
-    }
-    if ($Check) {
-        $null = git -C $subDir apply --check $p.FullName 2>$null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "Patch $($p.Name) is neither applied nor cleanly applicable."
-            exit 1
+foreach ($t in $targets) {
+    $subDir = Join-Path $repoRoot $t.SubDir
+    $patchDir = Join-Path $repoRoot $t.PatchDir
+    if (-not (Test-Path $patchDir)) { continue }
+
+    $patches = Get-ChildItem $patchDir -Filter "*.patch" | Sort-Object Name
+    foreach ($p in $patches) {
+        $null = git -C $subDir apply --reverse --check $p.FullName 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "[OK] Already applied ($($t.SubDir)): $($p.Name)" -ForegroundColor Green
+            continue
         }
-        Write-Host "[PENDING] Cleanly applicable: $($p.Name)" -ForegroundColor Yellow
-        exit 1
-    } else {
-        git -C $subDir apply $p.FullName
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "Failed to apply $($p.Name)"
+        if ($Check) {
+            $null = git -C $subDir apply --check $p.FullName 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "Patch $($p.Name) ($($t.SubDir)) is neither applied nor cleanly applicable."
+                exit 1
+            }
+            Write-Host "[PENDING] Cleanly applicable ($($t.SubDir)): $($p.Name)" -ForegroundColor Yellow
             exit 1
+        } else {
+            git -C $subDir apply $p.FullName
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "Failed to apply $($p.Name) to $($t.SubDir)"
+                exit 1
+            }
+            Write-Host "[APPLIED] ($($t.SubDir)) $($p.Name)" -ForegroundColor Cyan
         }
-        Write-Host "[APPLIED] $($p.Name)" -ForegroundColor Cyan
     }
 }
 exit 0

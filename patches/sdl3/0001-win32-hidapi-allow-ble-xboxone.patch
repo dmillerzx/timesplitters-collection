@@ -1,0 +1,16 @@
+﻿diff --git a/src/joystick/hidapi/SDL_hidapi_xboxone.c b/src/joystick/hidapi/SDL_hidapi_xboxone.c
+index 5d97876..6fb1282 100644
+--- a/src/joystick/hidapi/SDL_hidapi_xboxone.c
++++ b/src/joystick/hidapi/SDL_hidapi_xboxone.c
+@@ -378,8 +378,9 @@ static bool HIDAPI_DriverXboxOne_IsSupportedDevice(SDL_HIDAPI_Device *device, co
+     }
+ #endif
+ #ifdef SDL_PLATFORM_WIN32
+-    if (device && SDL_strncmp(device->path, "\\\\?\\HID#", 8) == 0) {
+-        // Windows provides a fake HID endpoint for XGIP controllers, don't use this
++    if (device && !device->is_bluetooth && SDL_strncmp(device->path, "\\\\?\\HID#", 8) == 0) {
++        // Windows provides a fake HID endpoint for wired XGIP controllers, don't use this;
++        // Bluetooth LE Xbox One controllers DO use \\?\HID# on Windows.
+         return false;
+     }
+ #endif
