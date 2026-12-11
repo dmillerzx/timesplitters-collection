@@ -241,6 +241,7 @@ static void scan_hub_pad(SDL_Gamepad **pad, char *pad_label, size_t pad_sz)
 }
 
 static void launch_and_wait(SDL_Window *win, SDL_Gamepad **pad, char *pad_label, size_t pad_sz,
+                            const char *root_dir, const char *title_id,
                             const char *cfg_path, const CollectionConfig *raw_cfg,
                             const char *exe, const char *game_dir, char *status_msg, size_t status_sz)
 {
@@ -257,7 +258,7 @@ static void launch_and_wait(SDL_Window *win, SDL_Gamepad **pad, char *pad_label,
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
 
     SDL_HideWindow(win);
-    int rc = collection_launch_title(exe, game_dir, &eff);
+    int rc = collection_launch_title(root_dir, title_id, exe, game_dir, &eff);
     SDL_ShowWindow(win);
     SDL_RaiseWindow(win);
 
@@ -322,14 +323,14 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     if (pt_in(cx, cy, btn_play[i])) {
                         focus = i * 2;
                         if (titles[i].ready)
-                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[i].id, cfg_path, cfg,
                                             titles[i].exe_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[i].title);
                     } else if (pt_in(cx, cy, btn_sett[i])) {
                         focus = i * 2 + 1;
                         if (titles[i].has_launcher)
-                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[i].id, cfg_path, cfg,
                                             titles[i].launcher_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s settings launcher not found.", titles[i].title);
@@ -367,14 +368,14 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     if (focus == 0 || focus == 2) {
                         int idx = focus / 2;
                         if (titles[idx].ready)
-                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[idx].id, cfg_path, cfg,
                                             titles[idx].exe_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[idx].title);
                     } else if (focus == 1 || focus == 3) {
                         int idx = focus / 2;
                         if (titles[idx].has_launcher)
-                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[idx].id, cfg_path, cfg,
                                             titles[idx].launcher_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
                     } else {
                         apply_option(focus - 4, cfg, cfg_path);

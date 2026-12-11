@@ -12,7 +12,7 @@ index 109945c..73352a7 100644
  
  if(MSVC)
 diff --git a/src/input/recomp_pad.c b/src/input/recomp_pad.c
-index 8d345a2..b8475a7 100644
+index 8d345a2..693bc83 100644
 --- a/src/input/recomp_pad.c
 +++ b/src/input/recomp_pad.c
 @@ -25,6 +25,7 @@
@@ -23,10 +23,11 @@ index 8d345a2..b8475a7 100644
  #endif
  
  #define SCAN_MS       250u     /* how often the SDL3 pad list is re-read */
-@@ -259,6 +260,73 @@ const char *recomp_pad_api_name(void)
+@@ -259,6 +260,75 @@ const char *recomp_pad_api_name(void)
      return recomp_pad_api() == RECOMP_PAD_API_XINPUT ? "XInput" : "SDL3";
  }
  
++#if defined(_WIN32)
 +static int16_t winmm_axis_x(DWORD v)
 +{
 +    int32_t d = (int32_t)v - 32768;
@@ -93,11 +94,12 @@ index 8d345a2..b8475a7 100644
 +    out->ry = winmm_axis_y(ji.dwRpos);
 +    return 1;
 +}
++#endif
 +
  int recomp_pad_read(int slot, RecompPadState *out)
  {
      if (!out)
-@@ -268,11 +336,12 @@ int recomp_pad_read(int slot, RecompPadState *out)
+@@ -268,11 +338,12 @@ int recomp_pad_read(int slot, RecompPadState *out)
          return 0;
  #if defined(_WIN32)
      if (recomp_pad_api() == RECOMP_PAD_API_XINPUT)
@@ -112,7 +114,7 @@ index 8d345a2..b8475a7 100644
  }
  
  void recomp_pad_name(int slot, char *out, size_t n)
-@@ -285,22 +354,36 @@ void recomp_pad_name(int slot, char *out, size_t n)
+@@ -285,22 +356,36 @@ void recomp_pad_name(int slot, char *out, size_t n)
  #if defined(_WIN32)
      if (recomp_pad_api() == RECOMP_PAD_API_XINPUT) {
          RecompPadState st;
@@ -141,7 +143,7 @@ index 8d345a2..b8475a7 100644
 -        snprintf(out, n, "%s", name ? name : "Gamepad");
 -        SDL_UnlockSpinlock(&g_lock);
 +        }
-+    }
+     }
 +#if defined(_WIN32)
 +    {
 +        RecompPadState st;
@@ -152,7 +154,7 @@ index 8d345a2..b8475a7 100644
 +            else
 +                snprintf(out, n, "Gamepad (winmm)");
 +        }
-     }
++    }
 +#endif
  }
  

@@ -47,8 +47,16 @@ void collection_resolve_title_paths(
     char *launcher_out, size_t launcher_sz,
     char *game_dir_out, size_t game_sz);
 
-/* Launch a title process synchronously with RECOMP_* env vars applied. */
-int collection_launch_title(const char *exe_path, const char *game_dir, const CollectionConfig *eff_cfg);
+/* Write DirectXbox-Recomp per-title .conf (<user_dir>/titles/<TITLE_ID>.conf). */
+int collection_write_title_conf(const char *user_dir, const CollectionConfig *eff_cfg, const char *title_id);
+
+/* Launch a title process synchronously with RECOMP_* env vars and .conf synced. */
+int collection_launch_title(
+    const char *root_dir,
+    const char *title_id,
+    const char *exe_path,
+    const char *game_dir,
+    const CollectionConfig *eff_cfg);
 
 #ifdef __cplusplus
 }

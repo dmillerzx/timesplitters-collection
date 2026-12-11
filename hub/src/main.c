@@ -115,7 +115,7 @@ int main(int argc, char **argv)
         }
         collection_resolve_title_paths(root_dir, &eff_cfg, launch_target,
                                        exe_path, sizeof(exe_path), lch_path, sizeof(lch_path), game_dir, sizeof(game_dir));
-        return collection_launch_title(exe_path, game_dir, &eff_cfg);
+        return collection_launch_title(root_dir, launch_target, exe_path, game_dir, &eff_cfg);
     }
 
     return hub_ui_run(root_dir, cfg_path, &raw_cfg);

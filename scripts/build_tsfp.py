@@ -30,6 +30,7 @@ def run(argv) -> bool:
 
 
 THUNK_STREAM_SYMBOLS = {
+    "IDirectSoundStream_SetFormat",
     "IDirectSoundStream_SetFrequency",
     "IDirectSoundStream_SetMixBins",
     "IDirectSoundStream_SetMixBinVolumes_8",
