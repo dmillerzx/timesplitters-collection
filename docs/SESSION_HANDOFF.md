@@ -20,13 +20,13 @@ Use this file to resume immediately in a new session or on a different model wit
 | Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **PC Runtime** | `build/pc-runtime/` | **Built & Passed** | `XbSymbolDatabaseCLI.exe` + `xboxrecomp_engine` + `20/20` `ctest` pass. |
-| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `build/ts2/Release/ts2_recomp.exe` synced with latest engine fixes. |
-| **TS: Future Perfect** | `titles/tsfp/`, `scripts/build_tsfp.py` | **Built & Passed** | USA (`0x45410066`, entry `0x0038024D`, XDK `5849`); `SetFormat` + `SetFrequency` thunks bound; `slot256_32000_2ch_16` + `+6 ms` drift verified. |
-| **Collection Hub** | `hub/` | **Built & Passed** | Graphical SDL3 Hub (`hub_config_test` 1/1 pass); writes `<RECOMP_USER_DIR>/titles/<ID>.conf` on launch (`build/hub-next` verified while user Hub open). |
+| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `ts2_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0035F228=1`, `0x0035F22C[0..7]=1`) + USA table map (`titles/ts2/config/usa_tables.json`). |
+| **TS: Future Perfect** | `titles/tsfp/`, `scripts/build_tsfp.py` | **Built & Passed** | USA (`0x45410066`, entry `0x0038024D`, XDK `5849`); `tsfp_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0075AEF4=1`); `SetFormat` + `SetFrequency` thunks bound; `slot256_32000_2ch_16` + `+6 ms` drift verified. |
+| **Collection Hub** | `hub/` | **Built & Passed** | Graphical SDL3 Hub (`hub_config_test` 1/1 pass); per-game `100% TEST PROFILE` toggles with isolated `test_saves_100pct/<title>` save dir; non-destructive `.conf` merge & clean env vars (`build/hub-next` verified while user Hub open). |
 | **XLink UDP Switch** | `scripts/xlink_udp_bridge.py` | **Self-Tested** | Layer-2 Ethernet-frame UDP learning switch (`--self-test` PASS) for PC/Android/Xbox/xemu cross-play. |
-| **Android ARM64 Libs** | `platforms/android/scripts/build_android_libs.ps1` | **Built & Verified** | NDK 29 (`arm64-v8a`, Vulkan+DXC, 16KB aligned) `libmain.so`, `libts2.so`, `libtsfp.so` (`AArch64` ELF64 + `recomp_title_main`/`recomp_lookup` verified). |
-| **Xbox Dev Mode Spike 1** | `platforms/xbox-uwp/spike_mmio_d3d11/` | **MSIX Built** | `build/xbox-spike/spike_mmio_d3d11.msix` tests `VirtualAllocFromApp(PAGE_NOACCESS)` + SEH MMIO + D3D11 `CreateSwapChainForCoreWindow`. |
-| **Autonomous QA** | `scripts/auto_test.py` | **Active** | Non-intrusive background runner (`RECOMP_WINDOW_BACKGROUND=1`, `RECOMP_MUTE=1`, `RECOMP_INPUT_SEQ`, `RECOMP_AUDIO_CAPTURE`). |
+| **Android ARM64 APK** | `platforms/android/scripts/build_apk.ps1` | **Built & Signed** | NDK 29 (`arm64-v8a`, Vulkan+DXC Bionic) `libmain.so`, `libts2.so`, `libtsfp.so` packaged into `build/android-arm64/out/ts_collection_android.apk` (17.2 MB, 16KB aligned, `apksigner` verified). |
+| **Xbox Dev Mode UWP** | `platforms/xbox-uwp/` | **Built & Tested** | Spike 1 (`spike_mmio_d3d11.msix`) + split-title loader (`uwp_split_title`, `1/1` ctest pass). |
+| **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **19/19 PASS** | Parallel verification (`--workers 3`, 79.6s) across `hub:ctest`, `uwp:ctest`, `xlink:self-test`, and 8 config/feature modes per title (`baseline`, `2x+16:9`, `4x`, `interp 2x`, `xlink-safe 60Hz`, `xinput`, `gain 200%`, `unlock_all 100%`). |
 
 ---
 
@@ -50,6 +50,5 @@ Use this file to resume immediately in a new session or on a different model wit
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1
-python scripts\auto_test.py --title tsfp --seconds 12 --seq "5000:start,8000:a"
-python scripts\auto_test.py --title ts2 --seconds 12 --seq "5000:start,8000:a"
+python scripts\qa_settings_matrix.py --workers 3 --seconds 12
 ```

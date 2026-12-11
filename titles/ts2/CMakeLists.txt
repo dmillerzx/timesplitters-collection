@@ -42,7 +42,7 @@ if(NOT EXISTS "${TS2_GEN_ROOT}/recomp/ts2_region.h")
 endif()
 
 set(TS2_SOURCES
-    "${SPLIT2_DIR}/src/main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ts2_main_wrap.c"
     "${SPLIT2_DIR}/src/recomp_manual.c"
     ${RECOMP_GEN_SOURCES}
 )
@@ -50,7 +50,7 @@ set(TS2_SOURCES
 if(ANDROID)
     add_library(${PROJECT_NAME} OBJECT ${TS2_SOURCES})
     set_target_properties(${PROJECT_NAME} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    set_source_files_properties("${SPLIT2_DIR}/src/main.c" PROPERTIES
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/ts2_main_wrap.c" PROPERTIES
         COMPILE_DEFINITIONS main=recomp_title_main)
     xboxrecomp_android_libraries(${PROJECT_NAME})
 else()

@@ -293,15 +293,18 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
     scan_hub_pad(&pad, pad_label, sizeof(pad_label));
     Uint64 next_pad_scan = SDL_GetTicks() + 500;
 
-    /* Focus indices: 0 = TS2 Play, 1 = TS2 Settings, 2 = TSFP Play, 3 = TSFP Settings,
-       4..11 = 8 Config option buttons */
+    /* Focus indices:
+     *   0 = TS2 Play,  1 = TS2 Settings,  2 = TS2 100% Test Profile
+     *   3 = TSFP Play, 4 = TSFP Settings, 5 = TSFP 100% Test Profile
+     *   6..13 = 8 Config option buttons */
     int focus = 0;
     int running = 1;
     int mx = 0, my = 0;
     char status_msg[256] = "Select a title to play, or press Tab / X to toggle XLink-Safe Mode.";
 
-    const SDL_Rect btn_play[2] = {{64, 272, 200, 44}, {516, 272, 200, 44}};
-    const SDL_Rect btn_sett[2] = {{280, 272, 164, 44}, {732, 272, 164, 44}};
+    const SDL_Rect btn_play[2]   = {{64, 276, 200, 44}, {516, 276, 200, 44}};
+    const SDL_Rect btn_sett[2]   = {{280, 276, 164, 44}, {732, 276, 164, 44}};
+    const SDL_Rect btn_unlock[2] = {{64, 228, 380, 32}, {516, 228, 380, 32}};
     const SDL_Rect btn_opts[8] = {
         {44,  388, 208, 52}, {268, 388, 208, 52}, {492, 388, 208, 52}, {716, 388, 208, 52},
         {44,  456, 208, 52}, {268, 456, 208, 52}, {492, 456, 208, 52}, {716, 456, 208, 52},
@@ -321,24 +324,32 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 int cx = (int)ev.button.x, cy = (int)ev.button.y;
                 for (int i = 0; i < 2; i++) {
                     if (pt_in(cx, cy, btn_play[i])) {
-                        focus = i * 2;
+                        focus = i * 3;
                         if (titles[i].ready)
                             launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[i].id, cfg_path, cfg,
                                             titles[i].exe_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[i].title);
                     } else if (pt_in(cx, cy, btn_sett[i])) {
-                        focus = i * 2 + 1;
+                        focus = i * 3 + 1;
                         if (titles[i].has_launcher)
                             launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[i].id, cfg_path, cfg,
                                             titles[i].launcher_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s settings launcher not found.", titles[i].title);
+                    } else if (pt_in(cx, cy, btn_unlock[i])) {
+                        focus = i * 3 + 2;
+                        if (i == 0) cfg->ts2_unlock_all = !cfg->ts2_unlock_all;
+                        else cfg->tsfp_unlock_all = !cfg->tsfp_unlock_all;
+                        collection_config_save(cfg_path, cfg);
+                        snprintf(status_msg, sizeof(status_msg), "%s 100%% Test Profile %s.",
+                                 titles[i].title,
+                                 (i == 0 ? cfg->ts2_unlock_all : cfg->tsfp_unlock_all) ? "ON (isolated save)" : "OFF (normal save)");
                     }
                 }
                 for (int i = 0; i < 8; i++) {
                     if (pt_in(cx, cy, btn_opts[i])) {
-                        focus = 4 + i;
+                        focus = 6 + i;
                         apply_option(i, cfg, cfg_path);
                     }
                 }
@@ -348,37 +359,45 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     SDL_Keycode k = ev.key.key;
                     if (k == SDLK_ESCAPE) running = 0;
                     else if (k == SDLK_TAB) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
-                    else if (k == SDLK_RIGHT) focus = (focus + 1) % 12;
-                    else if (k == SDLK_LEFT) focus = (focus + 11) % 12;
-                    else if (k == SDLK_DOWN) focus = (focus < 4) ? 4 : (focus < 8 ? focus + 4 : focus);
-                    else if (k == SDLK_UP) focus = (focus >= 8) ? focus - 4 : (focus >= 4 ? 0 : focus);
+                    else if (k == SDLK_RIGHT) focus = (focus + 1) % 14;
+                    else if (k == SDLK_LEFT) focus = (focus + 13) % 14;
+                    else if (k == SDLK_DOWN) focus = (focus < 6) ? 6 : (focus < 10 ? focus + 4 : focus);
+                    else if (k == SDLK_UP) focus = (focus >= 10) ? focus - 4 : (focus >= 6 ? 0 : focus);
                     else if (k == SDLK_RETURN || k == SDLK_SPACE) activate = 1;
                 } else {
                     Uint8 b = ev.gbutton.button;
                     if (b == SDL_GAMEPAD_BUTTON_EAST) running = 0;
                     else if (b == SDL_GAMEPAD_BUTTON_WEST) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) focus = (focus + 1) % 12;
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) focus = (focus + 11) % 12;
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) focus = (focus < 4) ? 4 : (focus < 8 ? focus + 4 : focus);
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) focus = (focus >= 8) ? focus - 4 : (focus >= 4 ? 0 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) focus = (focus + 1) % 14;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) focus = (focus + 13) % 14;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) focus = (focus < 6) ? 6 : (focus < 10 ? focus + 4 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) focus = (focus >= 10) ? focus - 4 : (focus >= 6 ? 0 : focus);
                     else if (b == SDL_GAMEPAD_BUTTON_SOUTH) activate = 1;
                 }
 
                 if (activate) {
-                    if (focus == 0 || focus == 2) {
-                        int idx = focus / 2;
+                    if (focus == 0 || focus == 3) {
+                        int idx = focus / 3;
                         if (titles[idx].ready)
                             launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[idx].id, cfg_path, cfg,
                                             titles[idx].exe_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[idx].title);
-                    } else if (focus == 1 || focus == 3) {
-                        int idx = focus / 2;
+                    } else if (focus == 1 || focus == 4) {
+                        int idx = focus / 3;
                         if (titles[idx].has_launcher)
                             launch_and_wait(win, &pad, pad_label, sizeof(pad_label), root_dir, titles[idx].id, cfg_path, cfg,
                                             titles[idx].launcher_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
+                    } else if (focus == 2 || focus == 5) {
+                        int idx = focus / 3;
+                        if (idx == 0) cfg->ts2_unlock_all = !cfg->ts2_unlock_all;
+                        else cfg->tsfp_unlock_all = !cfg->tsfp_unlock_all;
+                        collection_config_save(cfg_path, cfg);
+                        snprintf(status_msg, sizeof(status_msg), "%s 100%% Test Profile %s.",
+                                 titles[idx].title,
+                                 (idx == 0 ? cfg->ts2_unlock_all : cfg->tsfp_unlock_all) ? "ON (isolated save)" : "OFF (normal save)");
                     } else {
-                        apply_option(focus - 4, cfg, cfg_path);
+                        apply_option(focus - 6, cfg, cfg_path);
                     }
                 }
             }
@@ -420,15 +439,28 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 draw_text(s, cx + 22, 160, 1, titles[i].subtitle, 150, 170, 205);
 
                 if (titles[i].ready) {
-                    fill_rect(s, cx + 22, 190, 92, 22, 22, 74, 48);
-                    draw_text(s, cx + 34, 197, 1, "READY", 110, 240, 165);
+                    fill_rect(s, cx + 22, 182, 92, 22, 22, 74, 48);
+                    draw_text(s, cx + 34, 189, 1, "READY", 110, 240, 165);
                 } else {
-                    fill_rect(s, cx + 22, 190, 110, 22, 84, 28, 32);
-                    draw_text(s, cx + 32, 197, 1, "MISSING", 255, 145, 145);
+                    fill_rect(s, cx + 22, 182, 110, 22, 84, 28, 32);
+                    draw_text(s, cx + 32, 189, 1, "MISSING", 255, 145, 145);
                 }
-                draw_text(s, cx + 22, 228, 1, "60Hz + Interp | Widescreen | System Link", 135, 155, 190);
+                draw_text(s, cx + 126, 189, 1, "60Hz+Interp | 16:9 | SysLink", 135, 155, 190);
 
-                int p_focus = (focus == i * 2) || pt_in(mx, my, btn_play[i]);
+                int unlock_on = (i == 0) ? eff.ts2_unlock_all : eff.tsfp_unlock_all;
+                int u_focus = (focus == i * 3 + 2) || pt_in(mx, my, btn_unlock[i]);
+                fill_rect(s, btn_unlock[i].x, btn_unlock[i].y, btn_unlock[i].w, btn_unlock[i].h,
+                          unlock_on ? (u_focus ? 30 : 22) : (u_focus ? 42 : 30),
+                          unlock_on ? (u_focus ? 92 : 74) : (u_focus ? 50 : 38),
+                          unlock_on ? (u_focus ? 86 : 70) : (u_focus ? 72 : 56));
+                stroke_rect(s, btn_unlock[i].x, btn_unlock[i].y, btn_unlock[i].w, btn_unlock[i].h,
+                            u_focus ? 2 : 1,
+                            unlock_on ? 80 : 68, unlock_on ? 225 : 86, unlock_on ? 200 : 118);
+                draw_text(s, btn_unlock[i].x + 14, btn_unlock[i].y + 12, 1,
+                          unlock_on ? "100% TEST PROFILE: ON (ISOLATED SAVE)" : "100% TEST PROFILE: OFF (NORMAL SAVE)",
+                          unlock_on ? 150 : 185, unlock_on ? 250 : 200, unlock_on ? 235 : 225);
+
+                int p_focus = (focus == i * 3) || pt_in(mx, my, btn_play[i]);
                 fill_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h,
                           titles[i].ready ? (p_focus ? 38 : 26) : 55,
                           titles[i].ready ? (p_focus ? 156 : 120) : 55,
@@ -436,7 +468,7 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 if (p_focus) stroke_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h, 2, 255, 255, 255);
                 draw_text(s, btn_play[i].x + 62, btn_play[i].y + 14, 2, "PLAY", 255, 255, 255);
 
-                int s_focus = (focus == i * 2 + 1) || pt_in(mx, my, btn_sett[i]);
+                int s_focus = (focus == i * 3 + 1) || pt_in(mx, my, btn_sett[i]);
                 fill_rect(s, btn_sett[i].x, btn_sett[i].y, btn_sett[i].w, btn_sett[i].h,
                           s_focus ? 58 : 42, s_focus ? 72 : 52, s_focus ? 102 : 76);
                 if (s_focus) stroke_rect(s, btn_sett[i].x, btn_sett[i].y, btn_sett[i].w, btn_sett[i].h, 2, 200, 220, 255);
@@ -457,7 +489,7 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
             snprintf(labels[7], sizeof(labels[7]), "GAIN: %d%%", eff.audio_gain_pct);
 
             for (int i = 0; i < 8; i++) {
-                int o_focus = (focus == 4 + i) || pt_in(mx, my, btn_opts[i]);
+                int o_focus = (focus == 6 + i) || pt_in(mx, my, btn_opts[i]);
                 fill_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,
                           o_focus ? 42 : 28, o_focus ? 54 : 36, o_focus ? 80 : 54);
                 stroke_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,

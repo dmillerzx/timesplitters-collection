@@ -1,0 +1,40 @@
+{
+  "title_id": "0x4553000A",
+  "region": "USA",
+  "entry_point": "0x001CEF99",
+  "roster_table": {
+    "va": "0x002BA840",
+    "entries": 127,
+    "stride_bytes": 32
+  },
+  "roster_text_xrefs": [
+    "0x00087A37",
+    "0x00087A59",
+    "0x00087A77",
+    "0x00087BEA",
+    "0x00087C2F",
+    "0x00087C52",
+    "0x0008D03A",
+    "0x0008E1C0",
+    "0x0008FB1D",
+    "0x0008FBF3",
+    "0x000952C6",
+    "0x0009547E",
+    "0x00098DE6",
+    "0x000996D4",
+    "0x0009980D",
+    "0x0009998C",
+    "0x0009CC8C",
+    "0x0009CCE7",
+    "0x000A3C72"
+  ],
+  "texture_table": {
+    "va": "0x002BF390",
+    "entries": 548,
+    "stride_bytes": 16,
+    "sample_0": "host0:textures/misc/filled16x16.raw"
+  },
+  "texture_text_xrefs": [
+    "0x000A9BE1"
+  ]
+}

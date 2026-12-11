@@ -26,6 +26,8 @@ int main(void)
     raw.widescreen = 1;
     raw.enable_restorations = 1;
     raw.audio_gain_pct = 150;
+    raw.ts2_unlock_all = 1;
+    raw.tsfp_unlock_all = 0;
     snprintf(raw.pad_api, sizeof(raw.pad_api), "%s", "xinput");
     snprintf(raw.syslink_mode, sizeof(raw.syslink_mode), "%s", "udp");
 
@@ -36,6 +38,8 @@ int main(void)
     TEST_CHECK(loaded.sim_hz == 120);
     TEST_CHECK(loaded.res_scale == 4);
     TEST_CHECK(loaded.audio_gain_pct == 150);
+    TEST_CHECK(loaded.ts2_unlock_all == 1);
+    TEST_CHECK(loaded.tsfp_unlock_all == 0);
     TEST_CHECK(strcmp(loaded.pad_api, "xinput") == 0);
     TEST_CHECK(strcmp(loaded.syslink_mode, "udp") == 0);
 
@@ -59,12 +63,19 @@ int main(void)
     TEST_CHECK(eff.widescreen == 1);
     TEST_CHECK(eff.interp_factor == 2);
 
-    /* Verify per-title .conf generation for TS2 (XLink-Safe -> frame_cap = 60)
-     * and TSFP (Modern -> frame_cap = adaptive). */
+    /* Verify per-title .conf generation for TS2 (XLink-Safe -> frame_cap = 60, unlock_all = 1)
+     * and TSFP (Modern -> frame_cap = adaptive, unlock_all = 0), AND verify pre-existing
+     * launcher keys (fps_overlay, fullscreen, mouse_look, syslink_port) are preserved. */
     {
         FILE *f;
-        char buf[1024];
+        char buf[2048];
         size_t n;
+        TEST_CHECK(collection_write_title_conf("hub_test_user", &eff, "ts2") == 1);
+        /* Seed pre-existing launcher keys, then rewrite via Hub */
+        f = fopen("hub_test_user/titles/4553000A.conf", "a");
+        TEST_CHECK(f != NULL);
+        fprintf(f, "fps_overlay = 1\nfullscreen = 1\nmouse_look = 1\nsyslink_port = 27611\n");
+        fclose(f);
         TEST_CHECK(collection_write_title_conf("hub_test_user", &eff, "ts2") == 1);
         f = fopen("hub_test_user/titles/4553000A.conf", "r");
         TEST_CHECK(f != NULL);
@@ -75,6 +86,12 @@ int main(void)
         TEST_CHECK(strstr(buf, "resolution_scale = 8") != NULL);
         TEST_CHECK(strstr(buf, "widescreen = 1") != NULL);
         TEST_CHECK(strstr(buf, "frame_interp = 2") != NULL);
+        TEST_CHECK(strstr(buf, "unlock_all = 1") != NULL);
+        TEST_CHECK(strstr(buf, "restorations = 0") != NULL);
+        TEST_CHECK(strstr(buf, "fps_overlay = 1") != NULL);
+        TEST_CHECK(strstr(buf, "fullscreen = 1") != NULL);
+        TEST_CHECK(strstr(buf, "mouse_look = 1") != NULL);
+        TEST_CHECK(strstr(buf, "syslink_port = 27611") != NULL);
         remove("hub_test_user/titles/4553000A.conf");
 
         loaded.xlink_safe = 0;
@@ -86,6 +103,8 @@ int main(void)
         buf[n] = '\0';
         fclose(f);
         TEST_CHECK(strstr(buf, "frame_cap = adaptive") != NULL);
+        TEST_CHECK(strstr(buf, "unlock_all = 0") != NULL);
+        TEST_CHECK(strstr(buf, "restorations = 1") != NULL);
         remove("hub_test_user/titles/45410066.conf");
     }
 

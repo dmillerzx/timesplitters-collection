@@ -39,7 +39,7 @@ if(NOT RECOMP_GEN_SOURCES)
 endif()
 
 set(TSFP_SOURCES
-    "${TSFP_SRC_DIR}/main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/tsfp_main_wrap.c"
     "${TSFP_SRC_DIR}/recomp_manual.c"
     ${RECOMP_GEN_SOURCES}
 )
@@ -47,7 +47,7 @@ set(TSFP_SOURCES
 if(ANDROID)
     add_library(${PROJECT_NAME} OBJECT ${TSFP_SOURCES})
     set_target_properties(${PROJECT_NAME} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    set_source_files_properties("${TSFP_SRC_DIR}/main.c" PROPERTIES
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/tsfp_main_wrap.c" PROPERTIES
         COMPILE_DEFINITIONS main=recomp_title_main)
     xboxrecomp_android_libraries(${PROJECT_NAME})
 else()

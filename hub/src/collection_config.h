@@ -15,6 +15,8 @@ typedef struct CollectionConfig {
     int res_scale;           /* Internal resolution scale (1..8) */
     int enable_restorations; /* 1 = enable Ultimate Edition cut-content restorations (forced 0 in XLink-Safe) */
     int audio_gain_pct;      /* Host master audio gain percent (50..200, default 100) */
+    int ts2_unlock_all;      /* 1 = enable TS2 100% Unlock-All test profile (isolated save dir) */
+    int tsfp_unlock_all;     /* 1 = enable TSFP 100% Unlock-All test profile (isolated save dir) */
     char pad_api[16];        /* sdl | xinput */
     char syslink_mode[16];   /* off | host | join | udp */
     char syslink_host[128];  /* host IP or host:port for join/udp */
