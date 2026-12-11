@@ -12,7 +12,7 @@ An open-source (GPL-3.0) native collection framework unifying **TimeSplitters 2*
 
 - `external/DirectXbox-Recomp/` — Shared Xbox static recompilation toolkit and runtime (`rhi_d3d11`, `rhi_vulkan`, `xbox_kernel`, `xbox_apu`, `xbox_nv2a`, `xbox_net`, Android split-library pipeline).
 - `external/split2-recomp/` — Reference TimeSplitters 2 static recompilation title project.
-- `docs/` — [Architecture Blueprint](docs/ARCHITECTURE.md), [Ultimate Restoration Plan](docs/ULTIMATE_RESTORATION_PLAN.md), and Phase 0 audits ([TSFP Convergence](docs/AUDIT_TSFP_CONVERGENCE.md), [Xbox Dev Mode UWP](docs/AUDIT_XBOX_UWP_SURFACE.md), [Android Multi-Title](docs/AUDIT_ANDROID_MULTI_TITLE.md)).
+- `docs/` — [Session Handoff](docs/SESSION_HANDOFF.md), [Architecture Blueprint](docs/ARCHITECTURE.md), [Ultimate Restoration Plan](docs/ULTIMATE_RESTORATION_PLAN.md), and Phase 0 audits ([TSFP Convergence](docs/AUDIT_TSFP_CONVERGENCE.md), [Xbox Dev Mode UWP](docs/AUDIT_XBOX_UWP_SURFACE.md), [Android Multi-Title](docs/AUDIT_ANDROID_MULTI_TITLE.md)).
 - `hub/` — Unified controller-first Collection Hub / Launcher.
 - `titles/ts2/` & `titles/tsfp/` — Title-specific integrations, patches, and enhancement layers.
 - `platforms/android/` & `platforms/xbox-uwp/` — Platform-specific host wrappers, packagers, and deployment scripts.

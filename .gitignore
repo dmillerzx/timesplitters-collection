@@ -31,3 +31,8 @@ keys.ini
 *.pfx
 *.jks
 *.keystore
+
+# Runtime logs & local Hub config
+collection.ini
+xbox_kernel.log
+*.log
