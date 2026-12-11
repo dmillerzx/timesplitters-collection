@@ -192,16 +192,78 @@ static void cycle_syslink(CollectionConfig *cfg)
     else snprintf(cfg->syslink_mode, sizeof(cfg->syslink_mode), "off");
 }
 
-static void launch_and_wait(SDL_Window *win, const char *cfg_path, const CollectionConfig *raw_cfg,
+static void cycle_pad_api(CollectionConfig *cfg)
+{
+    if (strcmp(cfg->pad_api, "xinput") == 0) snprintf(cfg->pad_api, sizeof(cfg->pad_api), "sdl");
+    else snprintf(cfg->pad_api, sizeof(cfg->pad_api), "xinput");
+}
+
+static void cycle_audio_gain(CollectionConfig *cfg)
+{
+    if (cfg->audio_gain_pct < 150) cfg->audio_gain_pct = 150;
+    else if (cfg->audio_gain_pct < 200) cfg->audio_gain_pct = 200;
+    else cfg->audio_gain_pct = 100;
+}
+
+static void apply_option(int oi, CollectionConfig *cfg, const char *cfg_path)
+{
+    if (oi == 0) cfg->xlink_safe = !cfg->xlink_safe;
+    else if (oi == 1) cfg->res_scale = (cfg->res_scale >= 8) ? 1 : cfg->res_scale * 2;
+    else if (oi == 2) cfg->widescreen = !cfg->widescreen;
+    else if (oi == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
+    else if (oi == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
+    else if (oi == 5) cycle_syslink(cfg);
+    else if (oi == 6) cycle_pad_api(cfg);
+    else if (oi == 7) cycle_audio_gain(cfg);
+    collection_config_save(cfg_path, cfg);
+}
+
+static void scan_hub_pad(SDL_Gamepad **pad, char *pad_label, size_t pad_sz)
+{
+    if (*pad && !SDL_GamepadConnected(*pad)) {
+        SDL_CloseGamepad(*pad);
+        *pad = NULL;
+    }
+    if (!*pad) {
+        int count = 0;
+        SDL_JoystickID *joys = SDL_GetGamepads(&count);
+        if (joys && count > 0) {
+            *pad = SDL_OpenGamepad(joys[0]);
+        }
+        if (joys) SDL_free(joys);
+    }
+    if (*pad) {
+        const char *name = SDL_GetGamepadName(*pad);
+        snprintf(pad_label, pad_sz, "PAD 1: %.42s", name ? name : "Connected");
+    } else {
+        snprintf(pad_label, pad_sz, "PAD 1: NONE (Keyboard)");
+    }
+}
+
+static void launch_and_wait(SDL_Window *win, SDL_Gamepad **pad, char *pad_label, size_t pad_sz,
+                            const char *cfg_path, const CollectionConfig *raw_cfg,
                             const char *exe, const char *game_dir, char *status_msg, size_t status_sz)
 {
     CollectionConfig eff;
     collection_effective_config(raw_cfg, &eff);
     collection_config_save(cfg_path, raw_cfg);
+
+    /* Release Hub's gamepad & HID subsystem before spawning the child game so the
+     * child has exclusive, conflict-free access to controllers on Windows/SDL3. */
+    if (*pad) {
+        SDL_CloseGamepad(*pad);
+        *pad = NULL;
+    }
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+
     SDL_HideWindow(win);
     int rc = collection_launch_title(exe, game_dir, &eff);
     SDL_ShowWindow(win);
     SDL_RaiseWindow(win);
+
+    SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+    scan_hub_pad(pad, pad_label, pad_sz);
+
     if (rc == 0)
         snprintf(status_msg, status_sz, "Returned from session cleanly (exit 0).");
     else
@@ -226,13 +288,12 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
     refresh_titles(root_dir, cfg, titles);
 
     SDL_Gamepad *pad = NULL;
-    int count = 0;
-    SDL_JoystickID *joys = SDL_GetGamepads(&count);
-    if (joys && count > 0) pad = SDL_OpenGamepad(joys[0]);
-    if (joys) SDL_free(joys);
+    char pad_label[64] = "";
+    scan_hub_pad(&pad, pad_label, sizeof(pad_label));
+    Uint64 next_pad_scan = SDL_GetTicks() + 500;
 
     /* Focus indices: 0 = TS2 Play, 1 = TS2 Settings, 2 = TSFP Play, 3 = TSFP Settings,
-       4 = Mode, 5 = Res, 6 = Wide, 7 = Interp, 8 = Restorations, 9 = SysLink */
+       4..11 = 8 Config option buttons */
     int focus = 0;
     int running = 1;
     int mx = 0, my = 0;
@@ -240,13 +301,9 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
 
     const SDL_Rect btn_play[2] = {{64, 272, 200, 44}, {516, 272, 200, 44}};
     const SDL_Rect btn_sett[2] = {{280, 272, 164, 44}, {732, 272, 164, 44}};
-    const SDL_Rect btn_opts[6] = {
-        {44,  388, 280, 52},
-        {340, 388, 280, 52},
-        {636, 388, 280, 52},
-        {44,  456, 280, 52},
-        {340, 456, 280, 52},
-        {636, 456, 280, 52},
+    const SDL_Rect btn_opts[8] = {
+        {44,  388, 208, 52}, {268, 388, 208, 52}, {492, 388, 208, 52}, {716, 388, 208, 52},
+        {44,  456, 208, 52}, {268, 456, 208, 52}, {492, 456, 208, 52}, {716, 456, 208, 52},
     };
 
     while (running) {
@@ -254,8 +311,8 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_EVENT_QUIT) {
                 running = 0;
-            } else if (ev.type == SDL_EVENT_GAMEPAD_ADDED && !pad) {
-                pad = SDL_OpenGamepad(ev.gdevice.which);
+            } else if (ev.type == SDL_EVENT_GAMEPAD_ADDED || ev.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                scan_hub_pad(&pad, pad_label, sizeof(pad_label));
             } else if (ev.type == SDL_EVENT_MOUSE_MOTION) {
                 mx = (int)ev.motion.x;
                 my = (int)ev.motion.y;
@@ -265,27 +322,23 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     if (pt_in(cx, cy, btn_play[i])) {
                         focus = i * 2;
                         if (titles[i].ready)
-                            launch_and_wait(win, cfg_path, cfg, titles[i].exe_path, titles[i].game_dir, status_msg, sizeof(status_msg));
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                                            titles[i].exe_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[i].title);
                     } else if (pt_in(cx, cy, btn_sett[i])) {
                         focus = i * 2 + 1;
                         if (titles[i].has_launcher)
-                            launch_and_wait(win, cfg_path, cfg, titles[i].launcher_path, titles[i].game_dir, status_msg, sizeof(status_msg));
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                                            titles[i].launcher_path, titles[i].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s settings launcher not found.", titles[i].title);
                     }
                 }
-                for (int i = 0; i < 6; i++) {
+                for (int i = 0; i < 8; i++) {
                     if (pt_in(cx, cy, btn_opts[i])) {
                         focus = 4 + i;
-                        if (i == 0) cfg->xlink_safe = !cfg->xlink_safe;
-                        else if (i == 1) cfg->res_scale = (cfg->res_scale >= 8) ? 1 : cfg->res_scale * 2;
-                        else if (i == 2) cfg->widescreen = !cfg->widescreen;
-                        else if (i == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
-                        else if (i == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
-                        else if (i == 5) cycle_syslink(cfg);
-                        collection_config_save(cfg_path, cfg);
+                        apply_option(i, cfg, cfg_path);
                     }
                 }
             } else if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
@@ -294,19 +347,19 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     SDL_Keycode k = ev.key.key;
                     if (k == SDLK_ESCAPE) running = 0;
                     else if (k == SDLK_TAB) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
-                    else if (k == SDLK_RIGHT) focus = (focus + 1) % 10;
-                    else if (k == SDLK_LEFT) focus = (focus + 9) % 10;
-                    else if (k == SDLK_DOWN) focus = (focus < 4) ? 4 : (focus < 7 ? focus + 3 : focus);
-                    else if (k == SDLK_UP) focus = (focus >= 7) ? focus - 3 : (focus >= 4 ? 0 : focus);
+                    else if (k == SDLK_RIGHT) focus = (focus + 1) % 12;
+                    else if (k == SDLK_LEFT) focus = (focus + 11) % 12;
+                    else if (k == SDLK_DOWN) focus = (focus < 4) ? 4 : (focus < 8 ? focus + 4 : focus);
+                    else if (k == SDLK_UP) focus = (focus >= 8) ? focus - 4 : (focus >= 4 ? 0 : focus);
                     else if (k == SDLK_RETURN || k == SDLK_SPACE) activate = 1;
                 } else {
                     Uint8 b = ev.gbutton.button;
                     if (b == SDL_GAMEPAD_BUTTON_EAST) running = 0;
                     else if (b == SDL_GAMEPAD_BUTTON_WEST) { cfg->xlink_safe = !cfg->xlink_safe; collection_config_save(cfg_path, cfg); }
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) focus = (focus + 1) % 10;
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) focus = (focus + 9) % 10;
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) focus = (focus < 4) ? 4 : (focus < 7 ? focus + 3 : focus);
-                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) focus = (focus >= 7) ? focus - 3 : (focus >= 4 ? 0 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) focus = (focus + 1) % 12;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) focus = (focus + 11) % 12;
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) focus = (focus < 4) ? 4 : (focus < 8 ? focus + 4 : focus);
+                    else if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) focus = (focus >= 8) ? focus - 4 : (focus >= 4 ? 0 : focus);
                     else if (b == SDL_GAMEPAD_BUTTON_SOUTH) activate = 1;
                 }
 
@@ -314,25 +367,26 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                     if (focus == 0 || focus == 2) {
                         int idx = focus / 2;
                         if (titles[idx].ready)
-                            launch_and_wait(win, cfg_path, cfg, titles[idx].exe_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                                            titles[idx].exe_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
                         else
                             snprintf(status_msg, sizeof(status_msg), "%s executable or game files missing.", titles[idx].title);
                     } else if (focus == 1 || focus == 3) {
                         int idx = focus / 2;
                         if (titles[idx].has_launcher)
-                            launch_and_wait(win, cfg_path, cfg, titles[idx].launcher_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
+                            launch_and_wait(win, &pad, pad_label, sizeof(pad_label), cfg_path, cfg,
+                                            titles[idx].launcher_path, titles[idx].game_dir, status_msg, sizeof(status_msg));
                     } else {
-                        int oi = focus - 4;
-                        if (oi == 0) cfg->xlink_safe = !cfg->xlink_safe;
-                        else if (oi == 1) cfg->res_scale = (cfg->res_scale >= 8) ? 1 : cfg->res_scale * 2;
-                        else if (oi == 2) cfg->widescreen = !cfg->widescreen;
-                        else if (oi == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
-                        else if (oi == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
-                        else if (oi == 5) cycle_syslink(cfg);
-                        collection_config_save(cfg_path, cfg);
+                        apply_option(focus - 4, cfg, cfg_path);
                     }
                 }
             }
+        }
+
+        Uint64 now = SDL_GetTicks();
+        if (now >= next_pad_scan) {
+            scan_hub_pad(&pad, pad_label, sizeof(pad_label));
+            next_pad_scan = now + 500;
         }
 
         CollectionConfig eff;
@@ -340,15 +394,12 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
 
         SDL_Surface *s = SDL_GetWindowSurface(win);
         if (s) {
-            /* Background */
             fill_rect(s, 0, 0, 960, 600, 16, 20, 30);
-            /* Top header */
             fill_rect(s, 0, 0, 960, 76, 22, 28, 42);
             fill_rect(s, 0, 76, 960, 2, 48, 62, 92);
             draw_text(s, 36, 20, 2, "TIMESPLITTERS 2 & 3 COLLECTION", 238, 244, 255);
             draw_text(s, 36, 46, 1, "All-Xbox Unified Static Recompilation Hub", 145, 165, 200);
 
-            /* Mode badge */
             if (eff.xlink_safe) {
                 fill_rect(s, 650, 18, 274, 38, 74, 52, 16);
                 stroke_rect(s, 650, 18, 274, 38, 2, 245, 178, 56);
@@ -359,7 +410,6 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 draw_text(s, 672, 30, 1, "MODERN / ULTIMATE EDITION", 130, 245, 232);
             }
 
-            /* Two Game Cards */
             for (int i = 0; i < 2; i++) {
                 int cx = (i == 0) ? 44 : 496;
                 fill_rect(s, cx, 108, 420, 236, 24, 31, 46);
@@ -377,7 +427,6 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 }
                 draw_text(s, cx + 22, 228, 1, "60Hz + Interp | Widescreen | System Link", 135, 155, 190);
 
-                /* PLAY button */
                 int p_focus = (focus == i * 2) || pt_in(mx, my, btn_play[i]);
                 fill_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h,
                           titles[i].ready ? (p_focus ? 38 : 26) : 55,
@@ -386,7 +435,6 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 if (p_focus) stroke_rect(s, btn_play[i].x, btn_play[i].y, btn_play[i].w, btn_play[i].h, 2, 255, 255, 255);
                 draw_text(s, btn_play[i].x + 62, btn_play[i].y + 14, 2, "PLAY", 255, 255, 255);
 
-                /* SETTINGS button */
                 int s_focus = (focus == i * 2 + 1) || pt_in(mx, my, btn_sett[i]);
                 fill_rect(s, btn_sett[i].x, btn_sett[i].y, btn_sett[i].w, btn_sett[i].h,
                           s_focus ? 58 : 42, s_focus ? 72 : 52, s_focus ? 102 : 76);
@@ -394,31 +442,32 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                 draw_text(s, btn_sett[i].x + 36, btn_sett[i].y + 18, 1, "SETTINGS", 225, 235, 250);
             }
 
-            /* Config Section Header */
             draw_text(s, 44, 366, 1, "SHARED COLLECTION SETTINGS (CLICK OR ENTER TO CYCLE)", 160, 180, 215);
 
-            char labels[6][64];
+            char labels[8][64];
             snprintf(labels[0], sizeof(labels[0]), "MODE: %s", eff.xlink_safe ? "XLINK-SAFE" : "MODERN");
             snprintf(labels[1], sizeof(labels[1]), "RES SCALE: %dx", eff.res_scale);
-            snprintf(labels[2], sizeof(labels[2]), "WIDESCREEN: %s", eff.widescreen ? "ON (16:9)" : "OFF (4:3)");
-            snprintf(labels[3], sizeof(labels[3]), "INTERP: %dx (%d Hz)", eff.interp_factor, 60 * eff.interp_factor);
-            snprintf(labels[4], sizeof(labels[4]), "RESTORATIONS: %s",
-                     eff.xlink_safe ? "LOCKED OFF" : (eff.enable_restorations ? "ON" : "OFF"));
+            snprintf(labels[2], sizeof(labels[2]), "WIDE: %s", eff.widescreen ? "16:9" : "4:3");
+            snprintf(labels[3], sizeof(labels[3]), "INTERP: %dx (%dHz)", eff.interp_factor, 60 * eff.interp_factor);
+            snprintf(labels[4], sizeof(labels[4]), "RESTORE: %s",
+                     eff.xlink_safe ? "LOCKED" : (eff.enable_restorations ? "ON" : "OFF"));
             snprintf(labels[5], sizeof(labels[5]), "SYSLINK: %s", eff.syslink_mode);
+            snprintf(labels[6], sizeof(labels[6]), "PAD API: %s", strcmp(eff.pad_api, "xinput") == 0 ? "XINPUT" : "SDL3");
+            snprintf(labels[7], sizeof(labels[7]), "GAIN: %d%%", eff.audio_gain_pct);
 
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 8; i++) {
                 int o_focus = (focus == 4 + i) || pt_in(mx, my, btn_opts[i]);
                 fill_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,
                           o_focus ? 42 : 28, o_focus ? 54 : 36, o_focus ? 80 : 54);
                 stroke_rect(s, btn_opts[i].x, btn_opts[i].y, btn_opts[i].w, btn_opts[i].h,
                             o_focus ? 2 : 1, o_focus ? 180 : 60, o_focus ? 210 : 78, o_focus ? 255 : 112);
-                draw_text(s, btn_opts[i].x + 16, btn_opts[i].y + 20, 1, labels[i], 232, 240, 252);
+                draw_text(s, btn_opts[i].x + 14, btn_opts[i].y + 21, 1, labels[i], 232, 240, 252);
             }
 
-            /* Status + Footer */
             fill_rect(s, 0, 536, 960, 64, 12, 15, 22);
             draw_text(s, 36, 548, 1, status_msg, 185, 210, 245);
-            draw_text(s, 36, 572, 1, "Controls: Mouse Click | Arrows+Enter | Tab: XLink-Safe | Gamepad A/X/B | Esc: Quit", 115, 132, 165);
+            draw_text(s, 540, 548, 1, pad_label, pad ? 110 : 210, pad ? 235 : 165, pad ? 160 : 120);
+            draw_text(s, 36, 572, 1, "Controls: Mouse | Arrows+Enter | Tab: XLink-Safe | Gamepad A/X/B | Esc: Quit", 115, 132, 165);
 
             SDL_UpdateWindowSurface(win);
         }

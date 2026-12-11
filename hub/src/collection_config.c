@@ -258,6 +258,13 @@ int collection_launch_title(const char *exe_path, const char *game_dir, const Co
     }
     if (eff_cfg && *eff_cfg->xbox_lan_key_path)
         set_env_var("RECOMP_XBOX_LAN_KEY", eff_cfg->xbox_lan_key_path);
+    if (eff_cfg && *eff_cfg->pad_api)
+        set_env_var("RECOMP_PAD_API", eff_cfg->pad_api);
+    if (eff_cfg && eff_cfg->audio_gain_pct > 0) {
+        char gain_buf[32];
+        snprintf(gain_buf, sizeof(gain_buf), "%.2f", (double)eff_cfg->audio_gain_pct / 100.0);
+        set_env_var("RECOMP_AUDIO_GAIN", gain_buf);
+    }
 
 #ifdef _WIN32
     {
@@ -297,6 +304,8 @@ void collection_config_defaults(CollectionConfig *cfg)
     cfg->widescreen = 1;
     cfg->res_scale = 2;
     cfg->enable_restorations = 1;
+    cfg->audio_gain_pct = 100;
+    copy_str(cfg->pad_api, sizeof(cfg->pad_api), "sdl");
     copy_str(cfg->syslink_mode, sizeof(cfg->syslink_mode), "off");
     copy_str(cfg->ts2_game_dir, sizeof(cfg->ts2_game_dir), "private/games/ts2");
     copy_str(cfg->tsfp_game_dir, sizeof(cfg->tsfp_game_dir), "private/games/tsfp");
@@ -312,6 +321,10 @@ void collection_effective_config(const CollectionConfig *in, CollectionConfig *o
     if (out->interp_factor < 1) out->interp_factor = 1;
     if (out->interp_factor > 4) out->interp_factor = 4;
     if (out->sim_hz < 30) out->sim_hz = 60;
+    if (out->audio_gain_pct < 50) out->audio_gain_pct = 50;
+    if (out->audio_gain_pct > 200) out->audio_gain_pct = 200;
+    if (strcmp(out->pad_api, "xinput") != 0)
+        copy_str(out->pad_api, sizeof(out->pad_api), "sdl");
 
     if (out->xlink_safe) {
         /* XLink-Safe Mode: lock simulation to retail 60 Hz and disable wire-breaking
@@ -353,6 +366,8 @@ int collection_config_load(const char *path, CollectionConfig *cfg)
         else if (strcmp(k, "widescreen") == 0) cfg->widescreen = atoi(v) != 0;
         else if (strcmp(k, "res_scale") == 0) cfg->res_scale = atoi(v);
         else if (strcmp(k, "enable_restorations") == 0) cfg->enable_restorations = atoi(v) != 0;
+        else if (strcmp(k, "audio_gain_pct") == 0) cfg->audio_gain_pct = atoi(v);
+        else if (strcmp(k, "pad_api") == 0) copy_str(cfg->pad_api, sizeof(cfg->pad_api), v);
         else if (strcmp(k, "syslink_mode") == 0) copy_str(cfg->syslink_mode, sizeof(cfg->syslink_mode), v);
         else if (strcmp(k, "syslink_host") == 0) copy_str(cfg->syslink_host, sizeof(cfg->syslink_host), v);
         else if (strcmp(k, "xbox_lan_key_path") == 0) copy_str(cfg->xbox_lan_key_path, sizeof(cfg->xbox_lan_key_path), v);
@@ -379,6 +394,8 @@ int collection_config_save(const char *path, const CollectionConfig *cfg)
     fprintf(f, "widescreen = %d\n", cfg->widescreen ? 1 : 0);
     fprintf(f, "res_scale = %d\n", cfg->res_scale);
     fprintf(f, "enable_restorations = %d\n", cfg->enable_restorations ? 1 : 0);
+    fprintf(f, "audio_gain_pct = %d\n", cfg->audio_gain_pct);
+    fprintf(f, "pad_api = %s\n", cfg->pad_api);
     fprintf(f, "syslink_mode = %s\n", cfg->syslink_mode);
     fprintf(f, "syslink_host = %s\n", cfg->syslink_host);
     fprintf(f, "xbox_lan_key_path = %s\n", cfg->xbox_lan_key_path);
