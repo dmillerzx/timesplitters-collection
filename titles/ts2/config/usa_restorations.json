@@ -1,0 +1,50 @@
+{
+  "title_id": "0x4553000A",
+  "region": "USA",
+  "consultant_slot_126": {
+    "va": "0x002BB800",
+    "chr_id": 92,
+    "portrait_tex": 469,
+    "set_bg_tex": 473,
+    "unlock_kind": 0
+  },
+  "game_modes_table": {
+    "va": "0x002BD5A4",
+    "entries": 12,
+    "stride_bytes": 48,
+    "disabled_indices": [],
+    "xrefs": [
+      "0x001AEA8F"
+    ]
+  },
+  "tilesets_table": {
+    "va": "0x002BD408",
+    "entries": 16,
+    "stride_bytes": 20,
+    "disabled_indices": [],
+    "xrefs": [
+      "0x001AE95A"
+    ]
+  },
+  "cheats_table": {
+    "va": "0x002BDC20",
+    "entries": 13,
+    "stride_bytes": 28,
+    "disabled_entries": [
+      {
+        "index": 0,
+        "va": "0x002BDC20",
+        "text_id": 1419
+      },
+      {
+        "index": 7,
+        "va": "0x002BDCE4",
+        "text_id": 2651
+      }
+    ],
+    "xrefs": [
+      "0x001AE9DA"
+    ]
+  },
+  "syslink_string_xrefs": []
+}

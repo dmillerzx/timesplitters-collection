@@ -206,8 +206,9 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 title, "xlink_safe_60hz",
                 ["resolution_scale = 2", "widescreen = 1", "frame_interp = 2", "anisotropy = 16",
                  "frame_cap = adaptive", "syslink = host", f"syslink_port = {port}", "restorations = 0", "unlock_all = 0"],
-                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00"},
-                {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"]},
+                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00", "RECOMP_RESTORATIONS": "0"},
+                {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"],
+                 "must_not_contain": ["[COLLECTION] TS2 Restoration enabled"]},
                 seconds,
             ),
             (
@@ -235,6 +236,15 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 seconds,
             ),
         ])
+        if title == "ts2":
+            cases.append((
+                "ts2", "restorations_ultimate",
+                ["resolution_scale = 2", "widescreen = 1", "frame_interp = 1", "anisotropy = 16",
+                 "frame_cap = adaptive", "syslink = off", "restorations = 1", "unlock_all = 0"],
+                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00", "RECOMP_RESTORATIONS": "1"},
+                {"must_contain": ["[COLLECTION] TS2 Restoration enabled: The Consultant (slot 126, chr 92) unlocked"]},
+                seconds,
+            ))
     return cases
 
 

@@ -21,13 +21,13 @@ Use this file to resume immediately in a new session or on a different model wit
 | Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **PC Runtime** | `build/pc-runtime/` | **Built & Passed** | `XbSymbolDatabaseCLI.exe` + `xboxrecomp_engine` + `20/20` `ctest` pass. |
-| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `ts2_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0035F228=1`, `0x0035F22C[0..7]=1`) + USA table map (`titles/ts2/config/usa_tables.json`). |
+| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `ts2_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0035F228=1`, `0x0035F22C[0..7]=1`), `RECOMP_RESTORATIONS`/`restorations` (unlocks The Consultant slot 126 / `chr 92` at `0x002BB800`), + USA table maps (`usa_tables.json`, `usa_restorations.json`). |
 | **TS: Future Perfect** | `titles/tsfp/`, `scripts/build_tsfp.py` | **Built & Passed** | USA (`0x45410066`, entry `0x0038024D`, XDK `5849`); `tsfp_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0075AEF4=1`); `SetFormat` + `SetFrequency` thunks bound; `slot256_32000_2ch_16` + `+6 ms` drift verified. |
-| **Collection Hub** | `hub/` | **Built & Passed** | Graphical SDL3 Hub (`hub_config_test` 1/1 pass); unified `%APPDATA%\xboxrecomp\titles\<ID>.conf` live sync + `RECOMP_*` launch overrides; `frame_cap = adaptive`; per-game `100% TEST PROFILE` toggles with isolated `test_saves_100pct/<title>` save dir (`build/hub-next` verified while user Hub open). |
+| **Collection Hub** | `hub/` | **Built & Passed** | Graphical SDL3 Hub (`build/hub/Release/ts_collection_hub.exe`, `hub_config_test` 1/1 pass); unified `%APPDATA%\xboxrecomp\titles\<ID>.conf` live sync + `RECOMP_*` launch overrides; `frame_cap = adaptive`; per-game `100% TEST PROFILE` toggles with isolated `test_saves_100pct/<title>` save dir. |
 | **XLink UDP Switch** | `scripts/xlink_udp_bridge.py` | **Self-Tested** | Layer-2 Ethernet-frame UDP learning switch (`--self-test` PASS) for PC/Android/Xbox/xemu cross-play. |
 | **Android ARM64 APK** | `platforms/android/scripts/build_apk.ps1` | **Built & Signed** | NDK 29 (`arm64-v8a`, Vulkan+DXC Bionic) `libmain.so`, `libts2.so`, `libtsfp.so` packaged into `build/android-arm64/out/ts_collection_android.apk` (17.2 MB, 16KB aligned, `apksigner` verified). |
 | **Xbox Dev Mode UWP** | `platforms/xbox-uwp/` | **Built & Tested** | Spike 1 (`spike_mmio_d3d11.msix`) + split-title loader (`uwp_split_title`, `1/1` ctest pass). |
-| **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **19/19 PASS** | Parallel verification (`--workers 3`, 79.6s) across `hub:ctest`, `uwp:ctest`, `xlink:self-test`, and 8 config/feature modes per title (`baseline`, `2x+16:9`, `4x`, `interp 2x`, `xlink-safe 60Hz`, `xinput`, `gain 200%`, `unlock_all 100%`). |
+| **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **20/20 PASS** | Isolated 3-lane parallel verification (`hub:ctest`, `uwp:ctest`, `xlink:self-test`, + 8 TSFP & 9 TS2 config/feature/restoration modes). |
 
 ---
 

@@ -11,8 +11,8 @@ Generated via [`scripts/inspect_paks.py`](../scripts/inspect_paks.py) (read-only
 - **Character Meshes (`ob/chrs/*`):** `318` mesh entries across `chr.pak` / `chrinc.pak` / level PAKs — confirms the full unplayable/story-only character pool is physically resident on the NTSC-U Xbox disc.
 - **MapMaker Cut Gothic Tileset:** `3` `gothic` asset references verified inside the Xbox `.pak` string tables.
 - **Restoration Path (`xlink_safe: false`):**
-  1. Map `default.xbe` (`0x001CEF99` USA) arcade map-select, mode-select (*One on One*), and character roster tables — initial USA table scan saved in [`titles/ts2/config/usa_tables.json`](../titles/ts2/config/usa_tables.json) (`roster_table` at `0x002BA840`, 127 × 32-byte entries, 19 `.text` xrefs; `texture_table` at `0x002BF390`, 548 × 16-byte entries).
-  2. Unlock hidden disc-resident arenas, characters, and the Gothic MapMaker tileset via `titles/ts2/` XBE patches (`recomp_xbe_patches`), bypassed automatically when `XLink-Safe Mode` is enabled.
+  1. Map `default.xbe` (`0x001CEF99` USA) arcade map-select, mode-select (*One on One*), and character roster tables — verified USA tables saved in [`titles/ts2/config/usa_tables.json`](../titles/ts2/config/usa_tables.json) (`roster_table` at `0x002BA840`, 127 × 32-byte entries, 19 `.text` xrefs; `texture_table` at `0x002BF390`, 548 × 16-byte entries) and [`titles/ts2/config/usa_restorations.json`](../titles/ts2/config/usa_restorations.json) (`consultant_slot_126` at `0x002BB800`, `game_modes_table` at `0x002BD5A4`, `tilesets_table` at `0x002BD408`, `cheats_table` at `0x002BDC20` with disabled entries `0`/`7`).
+  2. Unlock hidden disc-resident arenas, characters (The Consultant slot 126 / `chr 92` live behind `RECOMP_RESTORATIONS`/`restorations` in [`ts2_main_wrap.c`](../titles/ts2/src/ts2_main_wrap.c)), and the Gothic MapMaker tileset, bypassed automatically when `XLink-Safe Mode` is enabled.
 
 ---
 

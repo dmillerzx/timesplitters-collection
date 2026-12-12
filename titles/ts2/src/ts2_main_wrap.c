@@ -28,6 +28,23 @@ static void ts2_collection_entry_wrapper(void)
 {
     recomp_config_set_title(0x4553000Au);
 
+    if (recomp_config_bool("RECOMP_RESTORATIONS", "restorations", 0)) {
+#ifdef TS2_REGION_PAL
+        const uint32_t slot_va = 0x002BBC20u;
+#else
+        const uint32_t slot_va = 0x002BB800u;
+#endif
+        uint8_t *base = (uint8_t *)g_xbox_mem_offset;
+        uint32_t *slot = (uint32_t *)(base + slot_va);
+        if (slot[0] == 92u && slot[3] == 0u) {
+            slot[3] = 1u;
+            fprintf(stderr,
+                    "[COLLECTION] TS2 Restoration enabled: The Consultant (slot 126, chr 92) unlocked at 0x%08X\n",
+                    slot_va);
+            fflush(stderr);
+        }
+    }
+
     if (recomp_config_bool("RECOMP_UNLOCK_ALL", "unlock_all", 0)) {
 #ifdef TS2_REGION_PAL
         const uint32_t master_va = 0x0035F668u;
