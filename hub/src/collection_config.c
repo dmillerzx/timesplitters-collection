@@ -277,6 +277,40 @@ static void ensure_dirs(const char *path)
     MKDIR_ONE(buf);
 }
 
+int collection_default_user_dir(char *out, size_t out_sz)
+{
+    const char *override = getenv("RECOMP_USER_DIR");
+    if (!out || out_sz == 0)
+        return 0;
+    if (override && *override) {
+        copy_str(out, out_sz, override);
+        return 1;
+    }
+#ifdef _WIN32
+    {
+        const char *appdata = getenv("APPDATA");
+        if (appdata && *appdata) {
+            snprintf(out, out_sz, "%s\\xboxrecomp", appdata);
+            return 1;
+        }
+    }
+#else
+    {
+        const char *xdg = getenv("XDG_CONFIG_HOME");
+        if (xdg && *xdg) {
+            snprintf(out, out_sz, "%s/xboxrecomp", xdg);
+            return 1;
+        }
+        const char *home = getenv("HOME");
+        if (home && *home) {
+            snprintf(out, out_sz, "%s/.config/xboxrecomp", home);
+            return 1;
+        }
+    }
+#endif
+    return 0;
+}
+
 static int is_hub_managed_conf_key(const char *line)
 {
     static const char *const keys[] = {
@@ -368,7 +402,7 @@ int collection_write_title_conf(const char *user_dir, const CollectionConfig *ef
     fprintf(f, "widescreen = %d\n", eff_cfg->widescreen ? 1 : 0);
     fprintf(f, "frame_interp = %d\n", eff_cfg->interp_factor);
     fprintf(f, "anisotropy = 16\n");
-    fprintf(f, "frame_cap = %s\n", eff_cfg->xlink_safe ? "60" : "adaptive");
+    fprintf(f, "frame_cap = adaptive\n");
     fprintf(f, "syslink = %s\n", eff_cfg->syslink_mode[0] ? eff_cfg->syslink_mode : "off");
     if (eff_cfg->syslink_host[0])
         fprintf(f, "syslink_host = %s\n", eff_cfg->syslink_host);
@@ -385,17 +419,40 @@ int collection_launch_title(
     const char *game_dir,
     const CollectionConfig *eff_cfg)
 {
+    int is_launcher = 0;
+
     if (!exe_path || !*exe_path)
         return 1;
-    if (root_dir && *root_dir && title_id && *title_id && eff_cfg) {
+    is_launcher = (strstr(exe_path, "_launcher") != NULL);
+
+    if (title_id && *title_id && eff_cfg) {
         char user_dir[1024];
-        join_path(user_dir, sizeof(user_dir), root_dir, "private");
-        join_path(user_dir, sizeof(user_dir), user_dir, "user");
-        if (collection_write_title_conf(user_dir, eff_cfg, title_id))
-            set_env_var("RECOMP_USER_DIR", user_dir);
+        if (!collection_default_user_dir(user_dir, sizeof(user_dir)) && root_dir && *root_dir) {
+            join_path(user_dir, sizeof(user_dir), root_dir, "private");
+            join_path(user_dir, sizeof(user_dir), user_dir, "user");
+        }
+        if (user_dir[0])
+            collection_write_title_conf(user_dir, eff_cfg, title_id);
     }
     if (game_dir && *game_dir)
         set_env_var("RECOMP_GAME_DIR", game_dir);
+
+    if (!is_launcher && eff_cfg) {
+        char num[16];
+        snprintf(num, sizeof(num), "%d", eff_cfg->res_scale);
+        set_env_var("RECOMP_RES_SCALE", num);
+        set_env_var("RECOMP_WIDESCREEN", eff_cfg->widescreen ? "1" : "0");
+        snprintf(num, sizeof(num), "%d", eff_cfg->interp_factor);
+        set_env_var("RECOMP_FRAME_INTERP", num);
+        set_env_var("RECOMP_ANISO", "16");
+        set_env_var("RECOMP_FPS_CAP", "adaptive");
+    } else {
+        clear_env_var("RECOMP_RES_SCALE");
+        clear_env_var("RECOMP_WIDESCREEN");
+        clear_env_var("RECOMP_FRAME_INTERP");
+        clear_env_var("RECOMP_ANISO");
+        clear_env_var("RECOMP_FPS_CAP");
+    }
     if (eff_cfg && strcmp(eff_cfg->syslink_mode, "off") != 0 && *eff_cfg->syslink_mode) {
         set_env_var("RECOMP_SYSLINK", eff_cfg->syslink_mode);
         if (*eff_cfg->syslink_host)

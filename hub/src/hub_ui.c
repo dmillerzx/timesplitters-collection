@@ -205,6 +205,19 @@ static void cycle_audio_gain(CollectionConfig *cfg)
     else cfg->audio_gain_pct = 100;
 }
 
+static void sync_all_title_confs(const CollectionConfig *cfg)
+{
+    CollectionConfig eff;
+    char user_dir[1024];
+    if (!cfg)
+        return;
+    if (!collection_default_user_dir(user_dir, sizeof(user_dir)))
+        return;
+    collection_effective_config(cfg, &eff);
+    collection_write_title_conf(user_dir, &eff, "ts2");
+    collection_write_title_conf(user_dir, &eff, "tsfp");
+}
+
 static void apply_option(int oi, CollectionConfig *cfg, const char *cfg_path)
 {
     if (oi == 0) cfg->xlink_safe = !cfg->xlink_safe;
@@ -216,6 +229,7 @@ static void apply_option(int oi, CollectionConfig *cfg, const char *cfg_path)
     else if (oi == 6) cycle_pad_api(cfg);
     else if (oi == 7) cycle_audio_gain(cfg);
     collection_config_save(cfg_path, cfg);
+    sync_all_title_confs(cfg);
 }
 
 static void scan_hub_pad(SDL_Gamepad **pad, char *pad_label, size_t pad_sz)
@@ -342,6 +356,7 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                         if (i == 0) cfg->ts2_unlock_all = !cfg->ts2_unlock_all;
                         else cfg->tsfp_unlock_all = !cfg->tsfp_unlock_all;
                         collection_config_save(cfg_path, cfg);
+                        sync_all_title_confs(cfg);
                         snprintf(status_msg, sizeof(status_msg), "%s 100%% Test Profile %s.",
                                  titles[i].title,
                                  (i == 0 ? cfg->ts2_unlock_all : cfg->tsfp_unlock_all) ? "ON (isolated save)" : "OFF (normal save)");
@@ -393,6 +408,7 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
                         if (idx == 0) cfg->ts2_unlock_all = !cfg->ts2_unlock_all;
                         else cfg->tsfp_unlock_all = !cfg->tsfp_unlock_all;
                         collection_config_save(cfg_path, cfg);
+                        sync_all_title_confs(cfg);
                         snprintf(status_msg, sizeof(status_msg), "%s 100%% Test Profile %s.",
                                  titles[idx].title,
                                  (idx == 0 ? cfg->ts2_unlock_all : cfg->tsfp_unlock_all) ? "ON (isolated save)" : "OFF (normal save)");

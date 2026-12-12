@@ -1,18 +1,5 @@
-﻿diff --git a/src/input/CMakeLists.txt b/src/input/CMakeLists.txt
-index 109945c..73352a7 100644
---- a/src/input/CMakeLists.txt
-+++ b/src/input/CMakeLists.txt
-@@ -17,7 +17,7 @@ target_include_directories(xbox_input PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
- 
- target_link_libraries(xbox_input PUBLIC platform xbox_config SDL3::SDL3)
- if(WIN32)
--    target_link_libraries(xbox_input PUBLIC xinput)
-+    target_link_libraries(xbox_input PUBLIC xinput winmm)
- endif()
- 
- if(MSVC)
 diff --git a/src/input/recomp_pad.c b/src/input/recomp_pad.c
-index 8d345a2..693bc83 100644
+index 8d345a2..91dd2c6 100644
 --- a/src/input/recomp_pad.c
 +++ b/src/input/recomp_pad.c
 @@ -25,6 +25,7 @@
@@ -23,7 +10,25 @@ index 8d345a2..693bc83 100644
  #endif
  
  #define SCAN_MS       250u     /* how often the SDL3 pad list is re-read */
-@@ -259,6 +260,75 @@ const char *recomp_pad_api_name(void)
+@@ -187,9 +188,14 @@ static int sdl_read(int slot, RecompPadState *out)
+     if (SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_WEST))           b |= RECOMP_PAD_X;
+     if (SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_NORTH))          b |= RECOMP_PAD_Y;
+     out->buttons = b;
+-    /* Triggers are 0..32767 in SDL, 0..255 in XInput. */
+-    out->left_trigger  = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >> 7);
+-    out->right_trigger = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >> 7);
++    /* Triggers are 0..32767 in SDL, 0..255 in XInput. Clamp negative values
++     * to 0 so resting noise never wraps to 255. */
++    {
++        Sint16 lt = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
++        Sint16 rt = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
++        out->left_trigger  = lt > 0 ? (uint8_t)(lt >> 7) : 0;
++        out->right_trigger = rt > 0 ? (uint8_t)(rt >> 7) : 0;
++    }
+     /* SDL's Y axes point down and XInput's up. Negated, with -32768 (full
+      * down in SDL) clamped to 32767 so it does not overflow, and 0 staying 0
+      * at rest. */
+@@ -259,6 +265,87 @@ const char *recomp_pad_api_name(void)
      return recomp_pad_api() == RECOMP_PAD_API_XINPUT ? "XInput" : "SDL3";
  }
  
@@ -92,6 +97,18 @@ index 8d345a2..693bc83 100644
 +    out->ly = winmm_axis_y(ji.dwYpos);
 +    out->rx = winmm_axis_x(ji.dwZpos);
 +    out->ry = winmm_axis_y(ji.dwRpos);
++    if (joyGetDevCapsA((UINT)slot, &caps, sizeof caps) == JOYERR_NOERROR) {
++        if (caps.wNumAxes >= 6) {
++            out->left_trigger  = (uint8_t)(ji.dwUpos >> 8);
++            out->right_trigger = (uint8_t)(ji.dwVpos >> 8);
++        } else if (caps.wNumAxes == 5) {
++            /* Legacy XInput HID winmm mapping packs LT/RT into dwZpos (LT > 32768, RT < 32768). */
++            if (ji.dwZpos > 32768u)
++                out->left_trigger = (uint8_t)(((ji.dwZpos - 32768u) * 255u) / 32767u);
++            else if (ji.dwZpos < 32768u)
++                out->right_trigger = (uint8_t)(((32768u - ji.dwZpos) * 255u) / 32768u);
++        }
++    }
 +    return 1;
 +}
 +#endif
@@ -99,7 +116,7 @@ index 8d345a2..693bc83 100644
  int recomp_pad_read(int slot, RecompPadState *out)
  {
      if (!out)
-@@ -268,11 +338,12 @@ int recomp_pad_read(int slot, RecompPadState *out)
+@@ -268,11 +355,12 @@ int recomp_pad_read(int slot, RecompPadState *out)
          return 0;
  #if defined(_WIN32)
      if (recomp_pad_api() == RECOMP_PAD_API_XINPUT)
@@ -114,7 +131,7 @@ index 8d345a2..693bc83 100644
  }
  
  void recomp_pad_name(int slot, char *out, size_t n)
-@@ -285,22 +356,36 @@ void recomp_pad_name(int slot, char *out, size_t n)
+@@ -285,22 +373,36 @@ void recomp_pad_name(int slot, char *out, size_t n)
  #if defined(_WIN32)
      if (recomp_pad_api() == RECOMP_PAD_API_XINPUT) {
          RecompPadState st;
@@ -143,7 +160,7 @@ index 8d345a2..693bc83 100644
 -        snprintf(out, n, "%s", name ? name : "Gamepad");
 -        SDL_UnlockSpinlock(&g_lock);
 +        }
-     }
++    }
 +#if defined(_WIN32)
 +    {
 +        RecompPadState st;
@@ -154,7 +171,7 @@ index 8d345a2..693bc83 100644
 +            else
 +                snprintf(out, n, "Gamepad (winmm)");
 +        }
-+    }
+     }
 +#endif
  }
  

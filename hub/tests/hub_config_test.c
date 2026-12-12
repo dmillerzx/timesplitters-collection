@@ -63,7 +63,14 @@ int main(void)
     TEST_CHECK(eff.widescreen == 1);
     TEST_CHECK(eff.interp_factor == 2);
 
-    /* Verify per-title .conf generation for TS2 (XLink-Safe -> frame_cap = 60, unlock_all = 1)
+    /* Verify default user dir resolution */
+    {
+        char udir[1024];
+        TEST_CHECK(collection_default_user_dir(udir, sizeof(udir)) == 1);
+        TEST_CHECK(udir[0] != '\0');
+    }
+
+    /* Verify per-title .conf generation for TS2 (XLink-Safe -> frame_cap = adaptive, unlock_all = 1)
      * and TSFP (Modern -> frame_cap = adaptive, unlock_all = 0), AND verify pre-existing
      * launcher keys (fps_overlay, fullscreen, mouse_look, syslink_port) are preserved. */
     {
@@ -82,7 +89,7 @@ int main(void)
         n = fread(buf, 1, sizeof(buf) - 1, f);
         buf[n] = '\0';
         fclose(f);
-        TEST_CHECK(strstr(buf, "frame_cap = 60") != NULL);
+        TEST_CHECK(strstr(buf, "frame_cap = adaptive") != NULL);
         TEST_CHECK(strstr(buf, "resolution_scale = 8") != NULL);
         TEST_CHECK(strstr(buf, "widescreen = 1") != NULL);
         TEST_CHECK(strstr(buf, "frame_interp = 2") != NULL);

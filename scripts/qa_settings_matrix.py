@@ -174,7 +174,7 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 ["resolution_scale = 1", "widescreen = 0", "frame_interp = 1", "anisotropy = 16",
                  "frame_cap = adaptive", "syslink = off", "unlock_all = 0"],
                 {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00"},
-                {"must_contain": ["[CONFIG] settings from", "[INPUT] pads through SDL3"],
+                {"must_contain": ["[CONFIG] settings from", "[INPUT] pads through SDL3", "[RHI] d3d11 adapter:"],
                  "must_not_contain": ["[INTERP] frame interpolation", "[NET] hosting System Link", unlock_msg]},
                 seconds,
             ),
@@ -183,7 +183,7 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 ["resolution_scale = 2", "widescreen = 1", "frame_interp = 1", "anisotropy = 16",
                  "frame_cap = adaptive", "syslink = off", "unlock_all = 0"],
                 {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00"},
-                {"must_contain": ["[CONFIG] settings from"]},
+                {"must_contain": ["[CONFIG] settings from", "D3D8 display: supersampling 2x", "D3D8 display: widescreen"]},
                 seconds,
             ),
             (
@@ -191,7 +191,7 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 ["resolution_scale = 4", "widescreen = 1", "frame_interp = 1", "anisotropy = 16",
                  "frame_cap = adaptive", "syslink = off", "unlock_all = 0"],
                 {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00"},
-                {"must_contain": ["[CONFIG] settings from"]},
+                {"must_contain": ["[CONFIG] settings from", "D3D8 display: supersampling 4x"]},
                 seconds,
             ),
             (
@@ -205,7 +205,7 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
             (
                 title, "xlink_safe_60hz",
                 ["resolution_scale = 2", "widescreen = 1", "frame_interp = 2", "anisotropy = 16",
-                 "frame_cap = 60", "syslink = host", f"syslink_port = {port}", "restorations = 0", "unlock_all = 0"],
+                 "frame_cap = adaptive", "syslink = host", f"syslink_port = {port}", "restorations = 0", "unlock_all = 0"],
                 {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00"},
                 {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"]},
                 seconds,
@@ -240,14 +240,19 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--workers", type=int, default=3, help="Parallel worker count (default: 3)")
+    ap.add_argument("--workers", type=int, default=3, help="Parallel lane count (default: 3)")
     ap.add_argument("--seconds", type=int, default=12, help="Per-case run duration in seconds (default: 12)")
     ap.add_argument("--titles", nargs="+", default=["ts2", "tsfp"], choices=["ts2", "tsfp"])
     args = ap.parse_args()
 
-    hub_dir = ROOT / "build" / "hub-next"
-    if not (hub_dir / "Release" / "hub_config_test.exe").is_file():
-        hub_dir = ROOT / "build" / "hub"
+    std_hub = ROOT / "build" / "hub"
+    next_hub = ROOT / "build" / "hub-next"
+    std_exe = std_hub / "Release" / "hub_config_test.exe"
+    next_exe = next_hub / "Release" / "hub_config_test.exe"
+    if next_exe.is_file() and (not std_exe.is_file() or next_exe.stat().st_mtime > std_exe.stat().st_mtime):
+        hub_dir = next_hub
+    else:
+        hub_dir = std_hub
 
     cmd_checks = [
         ("hub:ctest", ["ctest", "--test-dir", str(hub_dir), "-C", "Release", "--output-on-failure"]),
@@ -256,23 +261,40 @@ def main() -> int:
     ]
 
     title_cases = build_cases(args.titles, args.seconds)
+    by_title = {t: [c for c in title_cases if c[0] == t] for t in args.titles}
     results = []
     t_start = time.monotonic()
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = [pool.submit(run_cmd_check, name, argv) for name, argv in cmd_checks]
-        futs.extend(pool.submit(run_title_case, *c) for c in title_cases)
-        for f in concurrent.futures.as_completed(futs):
-            r = f.result()
-            results.append(r)
+    def run_cmd_lane():
+        out = []
+        for name, argv in cmd_checks:
+            r = run_cmd_check(name, argv)
             tag = "PASS" if r["passed"] else "FAIL"
             print(f"[{tag}] {r['group']:28s} ({r['elapsed']:4.1f}s) {r['detail']}", flush=True)
+            out.append(r)
+        return out
+
+    def run_title_lane(cases):
+        out = []
+        for c in cases:
+            r = run_title_case(*c)
+            tag = "PASS" if r["passed"] else "FAIL"
+            print(f"[{tag}] {r['group']:28s} ({r['elapsed']:4.1f}s) {r['detail']}", flush=True)
+            out.append(r)
+        return out
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futs = [pool.submit(run_cmd_lane)]
+        for t in args.titles:
+            futs.append(pool.submit(run_title_lane, by_title[t]))
+        for f in concurrent.futures.as_completed(futs):
+            results.extend(f.result())
 
     total_time = time.monotonic() - t_start
     passed = sum(1 for r in results if r["passed"])
     total = len(results)
     print("\n=== QA SETTINGS MATRIX SUMMARY ===")
-    print(f"Passed: {passed}/{total} in {total_time:.1f}s (workers={args.workers})")
+    print(f"Passed: {passed}/{total} in {total_time:.1f}s (lanes={len(args.titles) + 1})")
     return 0 if passed == total else 1
 
 

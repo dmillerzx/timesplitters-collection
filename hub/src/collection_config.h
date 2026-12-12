@@ -49,6 +49,9 @@ void collection_resolve_title_paths(
     char *launcher_out, size_t launcher_sz,
     char *game_dir_out, size_t game_sz);
 
+/* Resolve DirectXbox-Recomp per-user config directory (RECOMP_USER_DIR or %APPDATA%/xboxrecomp). */
+int collection_default_user_dir(char *out, size_t out_sz);
+
 /* Write DirectXbox-Recomp per-title .conf (<user_dir>/titles/<TITLE_ID>.conf). */
 int collection_write_title_conf(const char *user_dir, const CollectionConfig *eff_cfg, const char *title_id);
 
