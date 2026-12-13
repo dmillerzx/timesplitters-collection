@@ -315,7 +315,7 @@ static int is_hub_managed_conf_key(const char *line)
 {
     static const char *const keys[] = {
         "resolution_scale", "widescreen", "frame_interp", "anisotropy",
-        "frame_cap", "syslink", "syslink_host", "unlock_all", "restorations"
+        "frame_cap", "syslink", "syslink_host", "xlink_safe", "unlock_all", "restorations"
     };
     char buf[256];
     char *s;
@@ -406,6 +406,7 @@ int collection_write_title_conf(const char *user_dir, const CollectionConfig *ef
     fprintf(f, "syslink = %s\n", eff_cfg->syslink_mode[0] ? eff_cfg->syslink_mode : "off");
     if (eff_cfg->syslink_host[0])
         fprintf(f, "syslink_host = %s\n", eff_cfg->syslink_host);
+    fprintf(f, "xlink_safe = %d\n", eff_cfg->xlink_safe ? 1 : 0);
     fprintf(f, "restorations = %d\n", eff_cfg->enable_restorations ? 1 : 0);
     fprintf(f, "unlock_all = %d\n", unlock_on);
     fclose(f);
@@ -479,6 +480,7 @@ int collection_launch_title(
             ? (eff_cfg->ts2_unlock_all ? 1 : 0)
             : (eff_cfg->tsfp_unlock_all ? 1 : 0);
         set_env_var("RECOMP_UNLOCK_ALL", unlock_on ? "1" : "0");
+        set_env_var("RECOMP_XLINK_SAFE", eff_cfg->xlink_safe ? "1" : "0");
         set_env_var("RECOMP_RESTORATIONS", eff_cfg->enable_restorations ? "1" : "0");
         if (unlock_on && root_dir && *root_dir) {
             char test_save_dir[1024];

@@ -76,7 +76,7 @@ def run_title_case(title: str, case_name: str, conf_lines: list[str], extra_env:
     env["RECOMP_INPUT_SEQ"] = "4000:start,7000:a,9000:a"
     for k in ("RECOMP_SYSLINK", "RECOMP_SYSLINK_HOST", "RECOMP_SYSLINK_PORT",
               "RECOMP_PAD_API", "RECOMP_AUDIO_GAIN", "RECOMP_UNLOCK_ALL",
-              "RECOMP_RESTORATIONS", "RECOMP_RES_SCALE", "RECOMP_WIDESCREEN",
+              "RECOMP_XLINK_SAFE", "RECOMP_RESTORATIONS", "RECOMP_RES_SCALE", "RECOMP_WIDESCREEN",
               "RECOMP_FRAME_INTERP", "RECOMP_FPS_CAP"):
         env.pop(k, None)
     env.update(extra_env)
@@ -205,9 +205,12 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
             (
                 title, "xlink_safe_60hz",
                 ["resolution_scale = 2", "widescreen = 1", "frame_interp = 2", "anisotropy = 16",
-                 "frame_cap = adaptive", "syslink = host", f"syslink_port = {port}", "restorations = 0", "unlock_all = 0"],
-                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00", "RECOMP_RESTORATIONS": "0"},
-                {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"],
+                 "frame_cap = adaptive", "syslink = host", f"syslink_port = {port}",
+                 "xlink_safe = 1", "restorations = 1", "unlock_all = 0"],
+                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00",
+                 "RECOMP_XLINK_SAFE": "1", "RECOMP_RESTORATIONS": "1"},
+                {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"] +
+                                 (["[COLLECTION] XLink-Safe Mode active: bypassing xlink_safe=false restorations"] if title == "ts2" else []),
                  "must_not_contain": ["[COLLECTION] TS2 Restoration enabled"]},
                 seconds,
             ),

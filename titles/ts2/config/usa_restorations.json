@@ -1,7 +1,9 @@
 {
   "title_id": "0x4553000A",
   "region": "USA",
+  "xlink_safe": false,
   "consultant_slot_126": {
+    "xlink_safe": false,
     "va": "0x002BB800",
     "chr_id": 92,
     "portrait_tex": 469,

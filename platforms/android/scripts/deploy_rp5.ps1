@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-    Installs ts_collection_android.apk and pushes libts2.so or libtsfp.so as libgame.so to a connected Android device.
+    Installs ts_collection_android.apk, pushes libts2.so or libtsfp.so as libgame.so,
+    writes recomp_env.txt, and syncs BYOD game files to a connected Android device.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
     [ValidateSet("ts2", "tsfp")]
-    [string]$Title,
-    [string]$Serial
+    [string]$Title = "ts2",
+    [string]$Serial,
+    [switch]$SkipGameSync
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,10 +38,78 @@ Write-Host "Installing APK onto $Serial..." -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $extFiles = "/sdcard/Android/data/$pkg/files"
-& $adb -s $Serial shell "mkdir -p $extFiles"
+$remoteGame = "$extFiles/game"
+& $adb -s $Serial shell "mkdir -p '$extFiles' '$remoteGame'"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $adb -s $Serial push $titleSo "$extFiles/libgame.so"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+$envTemp = [System.IO.Path]::GetTempFileName()
+try {
+    @(
+        "RECOMP_WIDESCREEN=1"
+        "RECOMP_RES_SCALE=2"
+        "RECOMP_FPS_OVERLAY=1"
+    ) -join "`n" | Set-Content -Path $envTemp -Encoding Ascii -NoNewline
+    Add-Content -Path $envTemp -Value "`n" -Encoding Ascii -NoNewline
+    & $adb -s $Serial push $envTemp "$extFiles/recomp_env.txt"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} finally {
+    Remove-Item $envTemp -Force -ErrorAction SilentlyContinue
+}
+
+if (-not $SkipGameSync) {
+    $gameSrc = Join-Path $repoRoot "private\games\$Title"
+    if (-not (Test-Path (Join-Path $gameSrc "default.xbe"))) {
+        throw "BYOD game files not found at $gameSrc (missing default.xbe)."
+    }
+    Write-Host "Scanning existing game files on $Serial..." -ForegroundColor Cyan
+    $existing = @{}
+    $remoteList = & $adb -s $Serial shell "find '$remoteGame' -type f -exec stat -c '%s|%n' {} + 2>/dev/null"
+    foreach ($line in $remoteList) {
+        $parts = ($line -split "\|", 2)
+        if ($parts.Count -eq 2) {
+            $sz = 0L
+            if ([long]::TryParse($parts[0].Trim(), [ref]$sz)) {
+                $rel = $parts[1].Trim()
+                if ($rel.StartsWith($remoteGame + "/")) {
+                    $rel = $rel.Substring($remoteGame.Length + 1)
+                }
+                $existing[$rel] = $sz
+            }
+        }
+    }
+
+    $localFiles = Get-ChildItem $gameSrc -Recurse -File
+    $toPush = @()
+    foreach ($f in $localFiles) {
+        $rel = $f.FullName.Substring($gameSrc.Length + 1).Replace("\", "/")
+        if (-not $existing.ContainsKey($rel) -or $existing[$rel] -ne $f.Length) {
+            $toPush += @{ File = $f; Rel = $rel }
+        }
+    }
+
+    Write-Host ("Game sync ({0}): {1} total files, {2} to push." -f $Title, $localFiles.Count, $toPush.Count) -ForegroundColor Cyan
+    if ($toPush.Count -gt 0) {
+        $dirs = $toPush | ForEach-Object {
+            $d = [System.IO.Path]::GetDirectoryName($_.Rel)
+            if ($d) { "$remoteGame/$($d.Replace('\', '/'))" }
+        } | Sort-Object -Unique
+        if ($dirs) {
+            $mkdirCmd = ($dirs | ForEach-Object { "'$_'" }) -join " "
+            & $adb -s $Serial shell "mkdir -p $mkdirCmd"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        $idx = 0
+        foreach ($item in $toPush) {
+            $idx++
+            Write-Host ("[{0}/{1}] Pushing {2}..." -f $idx, $toPush.Count, $item.Rel)
+            & $adb -s $Serial push $item.File.FullName "$remoteGame/$($item.Rel)"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+    }
+}
+
 Write-Host "[OK] Deployed $Title to $Serial ($extFiles/libgame.so)." -ForegroundColor Green
-Write-Host "Launch with: adb -s $Serial shell monkey -p $pkg -c android.intent.category.LAUNCHER 1"
-Write-Host "Logs:        adb -s $Serial logcat -s SDL xboxrecomp-build"
+Write-Host "Launch with: adb -s $Serial shell am start -n $pkg/org.xboxrecomp.app.RecompActivity"
+Write-Host "Logs:        adb -s $Serial logcat -s SDL xboxrecomp"

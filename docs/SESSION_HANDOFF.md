@@ -13,6 +13,9 @@ Use this file to resume immediately in a new session or on a different model wit
   3. [`0001-win32-hidapi-allow-ble-xboxone.patch`](../patches/sdl3/0001-win32-hidapi-allow-ble-xboxone.patch) — Allows SDL3's HIDAPI Xbox One driver to attach to Bluetooth `\\?\HID#` endpoints on Windows (full 6-axis + independent `LT`/`RT` triggers + rumble; verified `pad 1 connected: Xbox One S Controller`).
   4. [`0003-fix-stream-setformat-and-2d-frequency.patch`](../patches/directxbox-recomp/0003-fix-stream-setformat-and-2d-frequency.patch) — Adds `IDirectSoundStream_SetFormat` (`0x00408C2D`→`0x00408BBB`) and fixes `hle_ds3d_mix` skipping 2D `SetFrequency` overrides (verified TSFP 32 kHz music + `+6 ms` steady drift).
   5. [`0004-prefer-dgpu-and-modern-xbox-controls.patch`](../patches/directxbox-recomp/0004-prefer-dgpu-and-modern-xbox-controls.patch) — Selects highest-VRAM hardware DXGI adapter (`NVIDIA RTX A2000 Laptop GPU`, dropping TS2 2x `rest of frame` from `18.28 ms` / `6.68 ms present` on Intel UHD to `11.23 ms` / `0.33 ms present`, ~85 FPS uncapped) and swaps `black` (`RB`) / `white` (`LB`) defaults to match modern Xbox Backward Compatibility.
+  6. [`0005-preserve-xbox-clear-channel-mask.patch`](../patches/directxbox-recomp/0005-preserve-xbox-clear-channel-mask.patch) — Preserves NV2A RGBA clear channel masks in `d3d8_clear.c` (committed in `3b2801e`).
+  7. [`0006-widescreen-own-2d.patch`](../patches/directxbox-recomp/0006-widescreen-own-2d.patch) — Adds `OWN_2D` option to `recomp_title_widescreen` (`NATIVE OWN_2D` for TSFP, `HOR_PLUS REGISTER 60` for TS2; committed in `3b2801e`).
+  8. [`0007-sync-slot-vertex-shader-reload.patch`](../patches/directxbox-recomp/0007-sync-slot-vertex-shader-reload.patch) — Syncs live slot-backed vertex shader selection on `LoadVertexShaderProgram` (committed in `3b2801e`).
 - **XMV Cutscene Playback:** [`scripts/fetch_ffmpeg.ps1`](../scripts/fetch_ffmpeg.ps1) installs BtbN FFmpeg LGPL shared build into `external/DirectXbox-Recomp/third_party/ffmpeg` (`xbox_video: XMV movies through FFmpeg`).
 - **Disc Cut-Content Audit:** [`scripts/inspect_paks.py`](../scripts/inspect_paks.py) & [`DISC_CUT_CONTENT_AUDIT.md`](DISC_CUT_CONTENT_AUDIT.md) (verified 68 TS2 PAKs / 318 character meshes / 3 Gothic tileset refs; 403 TSFP PAKs / 6 MapMaker tilesets).
 
@@ -21,11 +24,11 @@ Use this file to resume immediately in a new session or on a different model wit
 | Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **PC Runtime** | `build/pc-runtime/` | **Built & Passed** | `XbSymbolDatabaseCLI.exe` + `xboxrecomp_engine` + `20/20` `ctest` pass. |
-| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `ts2_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0035F228=1`, `0x0035F22C[0..7]=1`), `RECOMP_RESTORATIONS`/`restorations` (unlocks The Consultant slot 126 / `chr 92` at `0x002BB800`), + USA table maps (`usa_tables.json`, `usa_restorations.json`). |
+| **TimeSplitters 2** | `titles/ts2/`, `scripts/build_ts2.py` | **Built & Passed** | USA (`0x4553000A`, entry `0x001CEF99`); `ts2_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0035F228=1`, `0x0035F22C[0..7]=1`), `RECOMP_RESTORATIONS`/`restorations` (unlocks The Consultant slot 126 / `chr 92` at `0x002BB800`, strictly bypassed when `RECOMP_XLINK_SAFE`/`xlink_safe` is active), + USA table maps (`usa_tables.json`, `usa_restorations.json` tagged `xlink_safe: false`). |
 | **TS: Future Perfect** | `titles/tsfp/`, `scripts/build_tsfp.py` | **Built & Passed** | USA (`0x45410066`, entry `0x0038024D`, XDK `5849`); `tsfp_main_wrap.c` adds `RECOMP_UNLOCK_ALL`/`unlock_all` (`0x0075AEF4=1`); `SetFormat` + `SetFrequency` thunks bound; `slot256_32000_2ch_16` + `+6 ms` drift verified. |
 | **Collection Hub** | `hub/` | **Built & Passed** | Graphical SDL3 Hub (`build/hub/Release/ts_collection_hub.exe`, `hub_config_test` 1/1 pass); unified `%APPDATA%\xboxrecomp\titles\<ID>.conf` live sync + `RECOMP_*` launch overrides; `frame_cap = adaptive`; per-game `100% TEST PROFILE` toggles with isolated `test_saves_100pct/<title>` save dir. |
 | **XLink UDP Switch** | `scripts/xlink_udp_bridge.py` | **Self-Tested** | Layer-2 Ethernet-frame UDP learning switch (`--self-test` PASS) for PC/Android/Xbox/xemu cross-play. |
-| **Android ARM64 APK** | `platforms/android/scripts/build_apk.ps1` | **Built & Signed** | NDK 29 (`arm64-v8a`, Vulkan+DXC Bionic) `libmain.so`, `libts2.so`, `libtsfp.so` packaged into `build/android-arm64/out/ts_collection_android.apk` (17.2 MB, 16KB aligned, `apksigner` verified). |
+| **Android ARM64 APK** | `platforms/android/scripts/build_apk.ps1`, `deploy_rp5.ps1` | **Built & Signed** | NDK 29 (`arm64-v8a`, Vulkan+DXC Bionic) `libmain.so`, `libts2.so`, `libtsfp.so` packaged into `build/android-arm64/out/ts_collection_android.apk` (17.2 MB, 16KB aligned, `apksigner` verified). RP5 spike (`ff152647`): split-title loaded `141/141` slots, XBE booted, SDL3 pad & DSound audio active; blocked on stock Adreno 650 Vulkan 1.1 vs `rhi_vulkan.c` Vulkan 1.3 (`CreateDevice` `0x80004005`). |
 | **Xbox Dev Mode UWP** | `platforms/xbox-uwp/` | **Built & Tested** | Spike 1 (`spike_mmio_d3d11.msix`) + split-title loader (`uwp_split_title`, `1/1` ctest pass). |
 | **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **20/20 PASS** | Isolated 3-lane parallel verification (`hub:ctest`, `uwp:ctest`, `xlink:self-test`, + 8 TSFP & 9 TS2 config/feature/restoration modes). |
 
@@ -40,10 +43,11 @@ Use this file to resume immediately in a new session or on a different model wit
    - Native SDL3 BLE Xbox One HIDAPI + `winmm` fallback (`045E:0B20` full 6-axis + triggers + rumble), FFmpeg XMV movie playback, TSFP `SetFormat` + 2D `SetFrequency` (32 kHz music + `+6 ms` drift), and Hub `.conf` sync all implemented and verified.
 3. **P2 — Hardware Spikes (Xbox Dev Mode & Android RP5 APK):**
    - Deploy `build/xbox-spike/spike_mmio_d3d11.msix` to Xbox Series X|S Dev Mode (Green = SEH MMIO works; Red = use lifter-inline MMIO).
-   - Wrap `libmain.so` + `libts2.so`/`libtsfp.so` into a multi-title Android APK (`DirectXbox-Recomp/tools/android/build_apk.py`) and test on connected Retroid Pocket 5 (`adb`).
+   - **RP5 Spike Completed (`ff152647`):** `ts_collection_android.apk` + `libts2.so` deployed via `platforms/android/scripts/deploy_rp5.ps1`, bound `141/141` engine slots, loaded XBE, detected SDL3 `Xbox Wireless Controller`, and streamed DSound audio; stock Adreno 650 driver reports Vulkan 1.1 while `rhi_vulkan.c` requires Vulkan 1.3.
+   - **P2b (Android Adreno 650 Turnip):** Integrate `libadrenotools` Turnip Vulkan 1.3+ loader for RP5/Adreno 650 and re-verify live gameplay + TSFP on RP5.
 4. **P3 — XLink Kai & Ultimate Restorations:**
    - Verify `XboxLANKey` + UDP-to-TAP bridge against `xemu`/retail Xbox on XLink Kai.
-   - Audit TS2 & TSFP `.pak` manifests and implement `xlink_safe: false` cut-content restorations ([`ULTIMATE_RESTORATION_PLAN.md`](ULTIMATE_RESTORATION_PLAN.md)).
+   - **Phase 4C (Defense-in-Depth `xlink_safe: false`):** `hub/src/collection_config.c`, `ts2_main_wrap.c`, `usa_restorations.json`, and `qa_settings_matrix.py` now enforce and verify `RECOMP_XLINK_SAFE`/`xlink_safe` runtime bypass even if `restorations=1` is set. Continue auditing TS2 & TSFP `.pak` manifests and `default.xbe` tables for additional `xlink_safe: false` cut-content restorations ([`ULTIMATE_RESTORATION_PLAN.md`](ULTIMATE_RESTORATION_PLAN.md)).
 
 ---
 

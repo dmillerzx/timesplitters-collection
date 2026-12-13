@@ -109,7 +109,9 @@ def main() -> int:
     out = {
         "title_id": "0x4553000A",
         "region": "USA",
+        "xlink_safe": False,
         "consultant_slot_126": {
+            "xlink_safe": False,
             "va": f"0x{slot126_va:08X}",
             "chr_id": slot_words[0],
             "portrait_tex": slot_words[1],
