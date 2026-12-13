@@ -1,0 +1,33 @@
+From: TimeSplitters Collection <dev@localhost>
+Subject: [PATCH 11/11] d3d8_combiners: preserve vertex program oFog when FOGENABLE is off
+
+When a vertex program is active and D3DRS_FOGENABLE is FALSE, oFog defaults to
+1.0 (no fog) if unwritten by the program, and carries the program's own fog
+factor when explicitly written (e.g. TimeSplitters: Future Perfect computes
+per-vertex fog in its vertex shader with FOGENABLE=FALSE). Fixed-function
+draws continue to force fog_enable=0 when FOGENABLE is off.
+
+---
+diff --git a/src/d3d/d3d8_combiners.c b/src/d3d/d3d8_combiners.c
+index 3bdd4fa..e8c1ef4 100644
+--- a/src/d3d/d3d8_combiners.c
++++ b/src/d3d/d3d8_combiners.c
+@@ -1647,13 +1647,16 @@ BOOL d3d8_combiners_prepare_draw(void)
+         cb->alpha_ref = rs[D3DRS_ALPHAREF] / 255.0f;
+         cb->alpha_func = rs[D3DRS_ALPHAFUNC];
+         cb->alpha_test_enable = rs[D3DRS_ALPHATESTENABLE] ? 1 : 0;
+-        cb->fog_enable = rs[D3DRS_FOGENABLE] ? 1 : 0;
++        int program = d3d8_shaders_draw_is_program();
++        /* Under a vertex program, oFog defaults to 1.0 (no fog) if unwritten,
++         * and carries the program's own fog factor when written (e.g., TSFP
++         * disables FOGENABLE while computing oFog in its vertex shader). */
++        cb->fog_enable = (rs[D3DRS_FOGENABLE] || program) ? 1 : 0;
+         cb->fog_src = NV2A_FOG_SRC_FACTOR;
+         cb->fog_range = 0;
+         memset(cb->fog_pad, 0, sizeof cb->fog_pad);
+         memset(cb->fog_params, 0, sizeof cb->fog_params);
+         if (rs[D3DRS_FOGENABLE]) {
+-            int program = d3d8_shaders_draw_is_program();
+             memcpy(&cb->fog_params[0], &rs[D3DRS_FOGSTART], sizeof(float));
+             memcpy(&cb->fog_params[1], &rs[D3DRS_FOGEND], sizeof(float));
+             memcpy(&cb->fog_params[2], &rs[D3DRS_FOGDENSITY], sizeof(float));
