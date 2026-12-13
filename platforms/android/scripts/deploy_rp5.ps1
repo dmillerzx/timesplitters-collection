@@ -64,6 +64,7 @@ $envLines = @(
     "RECOMP_WIDESCREEN=1"
     "RECOMP_RES_SCALE=$ResScale"
     "RECOMP_FPS_OVERLAY=1"
+    "RECOMP_TOUCH_CONTROLS=off"
     "RECOMP_SWAP_TIMING=1"
 )
 
@@ -114,6 +115,14 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Remove-Item $envTemp -Force -ErrorAction SilentlyContinue
+}
+
+$rp5Bindings = Join-Path $repoRoot "configs\input_bindings_rp5.json"
+if (Test-Path $rp5Bindings) {
+    & $adb -s $Serial shell "mkdir -p '$extFiles/user'"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $adb -s $Serial push $rp5Bindings "$extFiles/user/input_bindings.json"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 if (-not $SkipGameSync) {

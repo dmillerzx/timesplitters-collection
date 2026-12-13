@@ -124,6 +124,33 @@ int main(void)
     collection_effective_config(&raw, &eff);
     TEST_CHECK(eff.res_scale >= 1 && eff.res_scale <= 6);
 
+    /* Verify input_bindings.json seeding (creates when missing, preserves when present) */
+    {
+        char root_dir[1024];
+        char exe_dir[1024];
+        FILE *f;
+        char buf[256];
+        size_t n;
+        if (collection_exe_dir(exe_dir, sizeof(exe_dir)) &&
+            collection_find_root(exe_dir, root_dir, sizeof(root_dir))) {
+            remove("hub_test_user/input_bindings.json");
+            TEST_CHECK(collection_seed_input_bindings(root_dir, "hub_test_user") == 1);
+            TEST_CHECK(collection_file_exists("hub_test_user/input_bindings.json") == 1);
+            f = fopen("hub_test_user/input_bindings.json", "wb");
+            TEST_CHECK(f != NULL);
+            fprintf(f, "{\"custom\":true}\n");
+            fclose(f);
+            TEST_CHECK(collection_seed_input_bindings(root_dir, "hub_test_user") == 1);
+            f = fopen("hub_test_user/input_bindings.json", "rb");
+            TEST_CHECK(f != NULL);
+            n = fread(buf, 1, sizeof(buf) - 1, f);
+            buf[n] = '\0';
+            fclose(f);
+            TEST_CHECK(strstr(buf, "\"custom\":true") != NULL);
+            remove("hub_test_user/input_bindings.json");
+        }
+    }
+
     printf("hub_config_test: all assertions passed.\n");
     return 0;
 }

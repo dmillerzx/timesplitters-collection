@@ -1,0 +1,38 @@
+{
+  "controllers": [
+    {
+      "port": 1,
+      "device": "pad:1",
+      "deadzone": 3200,
+      "bindings": {
+        "a": ["pad:a"],
+        "b": ["pad:b"],
+        "x": ["pad:x"],
+        "y": ["pad:y"],
+        "black": ["pad:rshoulder"],
+        "white": ["pad:lshoulder"],
+        "ltrigger": ["pad:lt"],
+        "rtrigger": ["pad:rt"],
+        "start": ["pad:start"],
+        "back": ["pad:back"],
+        "dpad_up": ["pad:dpad_up"],
+        "dpad_down": ["pad:dpad_down"],
+        "dpad_left": ["pad:dpad_left"],
+        "dpad_right": ["pad:dpad_right"],
+        "lstick_up": ["pad:ly+"],
+        "lstick_down": ["pad:ly-"],
+        "lstick_left": ["pad:lx-"],
+        "lstick_right": ["pad:lx+"],
+        "lthumb": ["pad:lthumb"],
+        "rstick_up": ["pad:ry+"],
+        "rstick_down": ["pad:ry-"],
+        "rstick_left": ["pad:rx-"],
+        "rstick_right": ["pad:rx+"],
+        "rthumb": ["pad:rthumb"]
+      }
+    },
+    { "port": 2, "device": "pad:2", "deadzone": 3200 },
+    { "port": 3, "device": "pad:3", "deadzone": 3200 },
+    { "port": 4, "device": "pad:4", "deadzone": 3200 }
+  ]
+}

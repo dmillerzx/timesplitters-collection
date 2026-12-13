@@ -413,6 +413,38 @@ int collection_write_title_conf(const char *user_dir, const CollectionConfig *ef
     return 1;
 }
 
+int collection_seed_input_bindings(const char *root_dir, const char *user_dir)
+{
+    char src[1024];
+    char dst[1024];
+    char buf[4096];
+    FILE *fin;
+    FILE *fout;
+    size_t n;
+
+    if (!root_dir || !*root_dir || !user_dir || !*user_dir)
+        return 0;
+    join_path(dst, sizeof(dst), user_dir, "input_bindings.json");
+    if (collection_file_exists(dst))
+        return 1;
+    join_path(src, sizeof(src), root_dir, "configs");
+    join_path(src, sizeof(src), src, "input_bindings_pc.json");
+    fin = fopen(src, "rb");
+    if (!fin)
+        return 0;
+    ensure_dirs(user_dir);
+    fout = fopen(dst, "wb");
+    if (!fout) {
+        fclose(fin);
+        return 0;
+    }
+    while ((n = fread(buf, 1, sizeof(buf), fin)) > 0)
+        fwrite(buf, 1, n, fout);
+    fclose(fin);
+    fclose(fout);
+    return 1;
+}
+
 int collection_launch_title(
     const char *root_dir,
     const char *title_id,
@@ -432,8 +464,10 @@ int collection_launch_title(
             join_path(user_dir, sizeof(user_dir), root_dir, "private");
             join_path(user_dir, sizeof(user_dir), user_dir, "user");
         }
-        if (user_dir[0])
+        if (user_dir[0]) {
             collection_write_title_conf(user_dir, eff_cfg, title_id);
+            collection_seed_input_bindings(root_dir, user_dir);
+        }
     }
     if (game_dir && *game_dir)
         set_env_var("RECOMP_GAME_DIR", game_dir);

@@ -1,0 +1,38 @@
+{
+  "controllers": [
+    {
+      "port": 1,
+      "device": "pad:1",
+      "deadzone": 4000,
+      "bindings": {
+        "a": ["pad:a", "key:E", "key:SPACE"],
+        "b": ["pad:b", "key:C", "key:LCTRL"],
+        "x": ["pad:x", "key:R"],
+        "y": ["pad:y", "key:Q"],
+        "black": ["pad:rshoulder", "key:2", "mouse:x2"],
+        "white": ["pad:lshoulder", "key:1", "mouse:x1"],
+        "ltrigger": ["pad:lt", "mouse:right"],
+        "rtrigger": ["pad:rt", "mouse:left"],
+        "start": ["pad:start", "key:ESCAPE", "key:RETURN"],
+        "back": ["pad:back", "key:TAB"],
+        "dpad_up": ["pad:dpad_up", "key:UP"],
+        "dpad_down": ["pad:dpad_down", "key:DOWN"],
+        "dpad_left": ["pad:dpad_left", "key:LEFT"],
+        "dpad_right": ["pad:dpad_right", "key:RIGHT"],
+        "lstick_up": ["pad:ly+", "key:W"],
+        "lstick_down": ["pad:ly-", "key:S"],
+        "lstick_left": ["pad:lx-", "key:A"],
+        "lstick_right": ["pad:lx+", "key:D"],
+        "lthumb": ["pad:lthumb", "key:LSHIFT"],
+        "rstick_up": ["pad:ry+"],
+        "rstick_down": ["pad:ry-"],
+        "rstick_left": ["pad:rx-"],
+        "rstick_right": ["pad:rx+"],
+        "rthumb": ["pad:rthumb", "key:F", "mouse:middle"]
+      }
+    },
+    { "port": 2, "device": "pad:2", "deadzone": 4000 },
+    { "port": 3, "device": "pad:3", "deadzone": 4000 },
+    { "port": 4, "device": "pad:4", "deadzone": 4000 }
+  ]
+}

@@ -58,6 +58,10 @@ int collection_default_user_dir(char *out, size_t out_sz);
 /* Write DirectXbox-Recomp per-title .conf (<user_dir>/titles/<TITLE_ID>.conf). */
 int collection_write_title_conf(const char *user_dir, const CollectionConfig *eff_cfg, const char *title_id);
 
+/* Seed <user_dir>/input_bindings.json from <root_dir>/configs/input_bindings_pc.json
+ * if not already present (preserves user-customized bindings). Returns 1 on success/exists. */
+int collection_seed_input_bindings(const char *root_dir, const char *user_dir);
+
 /* Launch a title process synchronously with RECOMP_* env vars and .conf synced. */
 int collection_launch_title(
     const char *root_dir,
