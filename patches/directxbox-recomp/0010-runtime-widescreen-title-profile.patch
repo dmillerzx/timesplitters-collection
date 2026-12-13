@@ -1,0 +1,49 @@
+diff --git a/src/config/recomp_config.c b/src/config/recomp_config.c
+index d3b048c..60c3a58 100644
+--- a/src/config/recomp_config.c
++++ b/src/config/recomp_config.c
+@@ -820,6 +820,17 @@ int recomp_widescreen_title_centre_2d(void)
+     return RECOMP_TITLE_CENTRE_2D;
+ }
+ 
++#ifndef RECOMP_TITLE_OWN_2D
++#define RECOMP_TITLE_OWN_2D 0
++#endif
++
++static int g_wide_own_2d = RECOMP_TITLE_OWN_2D;
++
++int recomp_widescreen_title_own_2d(void)
++{
++    return g_wide_own_2d;
++}
++
+ int recomp_widescreen_title_extra_registers(int *out, int max)
+ {
+ #ifdef RECOMP_TITLE_EXTRA_PROJECTION_REGISTERS
+@@ -859,6 +870,14 @@ void recomp_widescreen_title(RecompWideMode mode, int projection_register)
+     g_wide_serial++;
+ }
+ 
++void recomp_widescreen_set_title_profile(int mode, int own_2d, int proj_reg)
++{
++    g_wide_mode = (RecompWideMode)mode;
++    g_wide_own_2d = own_2d ? 1 : 0;
++    g_wide_register = proj_reg;
++    g_wide_serial++;
++}
++
+ RecompWideMode recomp_widescreen_title_mode(void)
+ {
+     return g_wide_mode;
+diff --git a/src/config/recomp_config.h b/src/config/recomp_config.h
+index 99ce003..5ac16bb 100644
+--- a/src/config/recomp_config.h
++++ b/src/config/recomp_config.h
+@@ -116,6 +116,7 @@ typedef enum RecompWideMode {
+  * said before. It matters to a NATIVE title too: the register is how the
+  * renderer tells a 3D draw from a screen-space one in widescreen. */
+ void           recomp_widescreen_title(RecompWideMode mode, int projection_register);
++void           recomp_widescreen_set_title_profile(int mode, int own_2d, int proj_reg);
+ RecompWideMode recomp_widescreen_title_mode(void);
+ /* The projection registers the title's project names after the first
+  * (recomp_title_widescreen ... REGISTER 96 187), for a title whose vertex

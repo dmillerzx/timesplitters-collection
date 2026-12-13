@@ -22,9 +22,30 @@ foreach ($t in $targets) {
 
     $patches = Get-ChildItem $patchDir -Filter "*.patch" | Sort-Object Name
     foreach ($p in $patches) {
+        $prevEAP = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
         $null = git -C $subDir apply --reverse --check $p.FullName 2>$null
-        if ($LASTEXITCODE -eq 0) {
+        $rc = $LASTEXITCODE
+        $ErrorActionPreference = $prevEAP
+        if ($rc -eq 0) {
             Write-Host "[OK] Already applied ($($t.SubDir)): $($p.Name)" -ForegroundColor Green
+            continue
+        }
+        $pFiles = @(Select-String -Path $p.FullName -Pattern "^\+\+\+ b/(.+)$" | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() })
+        $laterStacked = $false
+        foreach ($lp in $patches) {
+            if ($lp.Name -le $p.Name) { continue }
+            $lpFiles = @(Select-String -Path $lp.FullName -Pattern "^\+\+\+ b/(.+)$" | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() })
+            if (@($pFiles | Where-Object { $lpFiles -contains $_ }).Count -gt 0) {
+                $ErrorActionPreference = "Continue"
+                $null = git -C $subDir apply --reverse --check $lp.FullName 2>$null
+                $lrc = $LASTEXITCODE
+                $ErrorActionPreference = $prevEAP
+                if ($lrc -eq 0) { $laterStacked = $true; break }
+            }
+        }
+        if ($laterStacked) {
+            Write-Host "[OK] Already applied (stacked) ($($t.SubDir)): $($p.Name)" -ForegroundColor Green
             continue
         }
         if ($Check) {

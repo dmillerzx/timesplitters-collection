@@ -23,10 +23,12 @@ static void tsfp_collection_entry_wrapper(void);
 
 extern int recomp_config_bool(const char *env_name, const char *key, int fallback);
 extern void recomp_config_set_title(uint32_t title_id);
+extern void recomp_widescreen_set_title_profile(int mode, int own_2d, int proj_reg);
 
 static void tsfp_collection_entry_wrapper(void)
 {
     recomp_config_set_title(0x45410066u);
+    recomp_widescreen_set_title_profile(1, 1, -1);
 
     if (recomp_config_bool("RECOMP_UNLOCK_ALL", "unlock_all", 0)) {
         const uint32_t master_va = 0x0075AEF4u;
