@@ -1,0 +1,87 @@
+{
+  "title_id": "0x45410066",
+  "region": "USA",
+  "entry_point": "0x0038024D",
+  "unlock_features_flag": {
+    "va": "0x0075AEF4",
+    "xrefs": [
+      "0x001CCF05",
+      "0x001CCF15",
+      "0x001CCF1F",
+      "0x001CCF41",
+      "0x001CCF4D",
+      "0x001CD402",
+      "0x001CD561",
+      "0x001CDA71"
+    ],
+    "format_string_va": "0x0049DCDC",
+    "format_string_xrefs": [
+      "0x001CCF53"
+    ]
+  },
+  "mapmaker_tileset_table": {
+    "va": "0x0052EC8C",
+    "entries": 6,
+    "stride_bytes": 24,
+    "xrefs": [
+      "0x0033817A"
+    ]
+  },
+  "front_network": {
+    "source_tag_va": "0x0049DCA4",
+    "xrefs": [
+      "0x001CBB88",
+      "0x001CBC46",
+      "0x001CC348",
+      "0x001CC368"
+    ]
+  },
+  "front_online": {
+    "source_tag_va": "0x0047E018",
+    "xrefs": [
+      "0x00197003"
+    ]
+  },
+  "sections": {
+    ".text": {
+      "va": "0x00012000",
+      "vsize": 3937148,
+      "raw_size": 3937148
+    },
+    "D3D": {
+      "va": "0x003D3380",
+      "vsize": 78036,
+      "raw_size": 63496
+    },
+    "DSOUND": {
+      "va": "0x004067C0",
+      "vsize": 50516,
+      "raw_size": 49892
+    },
+    "XONLINE": {
+      "va": "0x00412D20",
+      "vsize": 125164,
+      "raw_size": 125164
+    },
+    "XNET": {
+      "va": "0x00431620",
+      "vsize": 78592,
+      "raw_size": 78592
+    },
+    "XMV": {
+      "va": "0x00444920",
+      "vsize": 163156,
+      "raw_size": 163140
+    },
+    ".rdata": {
+      "va": "0x00475780",
+      "vsize": 273192,
+      "raw_size": 273176
+    },
+    ".data": {
+      "va": "0x004B82C0",
+      "vsize": 3356052,
+      "raw_size": 615056
+    }
+  }
+}

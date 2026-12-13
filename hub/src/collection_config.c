@@ -315,7 +315,8 @@ static int is_hub_managed_conf_key(const char *line)
 {
     static const char *const keys[] = {
         "resolution_scale", "widescreen", "frame_interp", "anisotropy",
-        "frame_cap", "syslink", "syslink_host", "xlink_safe", "unlock_all", "restorations"
+        "frame_cap", "mouse_look", "mouse_sensitivity", "mouse_raw", "stick_curve",
+        "syslink", "syslink_host", "xlink_safe", "unlock_all", "restorations"
     };
     char buf[256];
     char *s;
@@ -403,6 +404,10 @@ int collection_write_title_conf(const char *user_dir, const CollectionConfig *ef
     fprintf(f, "frame_interp = %d\n", eff_cfg->interp_factor);
     fprintf(f, "anisotropy = 16\n");
     fprintf(f, "frame_cap = adaptive\n");
+    fprintf(f, "mouse_look = %d\n", eff_cfg->mouse_look ? 1 : 0);
+    fprintf(f, "mouse_sensitivity = %d\n", eff_cfg->mouse_sensitivity);
+    fprintf(f, "mouse_raw = %d\n", eff_cfg->mouse_raw ? 1 : 0);
+    fprintf(f, "stick_curve = %.2f\n", (double)eff_cfg->stick_curve_pct / 100.0);
     fprintf(f, "syslink = %s\n", eff_cfg->syslink_mode[0] ? eff_cfg->syslink_mode : "off");
     if (eff_cfg->syslink_host[0])
         fprintf(f, "syslink_host = %s\n", eff_cfg->syslink_host);
@@ -481,12 +486,22 @@ int collection_launch_title(
         set_env_var("RECOMP_FRAME_INTERP", num);
         set_env_var("RECOMP_ANISO", "16");
         set_env_var("RECOMP_FPS_CAP", "adaptive");
+        set_env_var("RECOMP_MOUSE_LOOK", eff_cfg->mouse_look ? "1" : "0");
+        snprintf(num, sizeof(num), "%d", eff_cfg->mouse_sensitivity);
+        set_env_var("RECOMP_MOUSE_SENSITIVITY", num);
+        set_env_var("RECOMP_MOUSE_RAW", eff_cfg->mouse_raw ? "1" : "0");
+        snprintf(num, sizeof(num), "%.2f", (double)eff_cfg->stick_curve_pct / 100.0);
+        set_env_var("RECOMP_STICK_CURVE", num);
     } else {
         clear_env_var("RECOMP_RES_SCALE");
         clear_env_var("RECOMP_WIDESCREEN");
         clear_env_var("RECOMP_FRAME_INTERP");
         clear_env_var("RECOMP_ANISO");
         clear_env_var("RECOMP_FPS_CAP");
+        clear_env_var("RECOMP_MOUSE_LOOK");
+        clear_env_var("RECOMP_MOUSE_SENSITIVITY");
+        clear_env_var("RECOMP_MOUSE_RAW");
+        clear_env_var("RECOMP_STICK_CURVE");
     }
     if (eff_cfg && strcmp(eff_cfg->syslink_mode, "off") != 0 && *eff_cfg->syslink_mode) {
         set_env_var("RECOMP_SYSLINK", eff_cfg->syslink_mode);
@@ -516,6 +531,15 @@ int collection_launch_title(
         set_env_var("RECOMP_UNLOCK_ALL", unlock_on ? "1" : "0");
         set_env_var("RECOMP_XLINK_SAFE", eff_cfg->xlink_safe ? "1" : "0");
         set_env_var("RECOMP_RESTORATIONS", eff_cfg->enable_restorations ? "1" : "0");
+        if (eff_cfg->xlink_safe) {
+            clear_env_var("RECOMP_MODS");
+        } else if (root_dir && *root_dir) {
+            char mods_dir[1024];
+            join_path(mods_dir, sizeof(mods_dir), root_dir, "mods");
+            join_path(mods_dir, sizeof(mods_dir), mods_dir, title_id);
+            if (collection_dir_exists(mods_dir))
+                set_env_var("RECOMP_MODS", mods_dir);
+        }
         if (unlock_on && root_dir && *root_dir) {
             char test_save_dir[1024];
             join_path(test_save_dir, sizeof(test_save_dir), root_dir, "private");
@@ -589,6 +613,10 @@ void collection_config_defaults(CollectionConfig *cfg)
     cfg->res_scale = 0; /* 0 = Auto-match native display */
     cfg->enable_restorations = 1;
     cfg->audio_gain_pct = 100;
+    cfg->mouse_look = 1;
+    cfg->mouse_sensitivity = 100;
+    cfg->mouse_raw = 1;
+    cfg->stick_curve_pct = 125;
     cfg->ts2_unlock_all = 0;
     cfg->tsfp_unlock_all = 0;
     copy_str(cfg->pad_api, sizeof(cfg->pad_api), "sdl");
@@ -610,6 +638,10 @@ void collection_effective_config(const CollectionConfig *in, CollectionConfig *o
     if (out->sim_hz < 30) out->sim_hz = 60;
     if (out->audio_gain_pct < 50) out->audio_gain_pct = 50;
     if (out->audio_gain_pct > 200) out->audio_gain_pct = 200;
+    if (out->mouse_sensitivity < 25) out->mouse_sensitivity = 25;
+    if (out->mouse_sensitivity > 400) out->mouse_sensitivity = 400;
+    if (out->stick_curve_pct < 100) out->stick_curve_pct = 100;
+    if (out->stick_curve_pct > 300) out->stick_curve_pct = 300;
     if (strcmp(out->pad_api, "xinput") != 0)
         copy_str(out->pad_api, sizeof(out->pad_api), "sdl");
 
@@ -654,6 +686,10 @@ int collection_config_load(const char *path, CollectionConfig *cfg)
         else if (strcmp(k, "res_scale") == 0) cfg->res_scale = atoi(v);
         else if (strcmp(k, "enable_restorations") == 0) cfg->enable_restorations = atoi(v) != 0;
         else if (strcmp(k, "audio_gain_pct") == 0) cfg->audio_gain_pct = atoi(v);
+        else if (strcmp(k, "mouse_look") == 0) cfg->mouse_look = atoi(v) != 0;
+        else if (strcmp(k, "mouse_sensitivity") == 0) cfg->mouse_sensitivity = atoi(v);
+        else if (strcmp(k, "mouse_raw") == 0) cfg->mouse_raw = atoi(v) != 0;
+        else if (strcmp(k, "stick_curve_pct") == 0) cfg->stick_curve_pct = atoi(v);
         else if (strcmp(k, "ts2_unlock_all") == 0) cfg->ts2_unlock_all = atoi(v) != 0;
         else if (strcmp(k, "tsfp_unlock_all") == 0) cfg->tsfp_unlock_all = atoi(v) != 0;
         else if (strcmp(k, "pad_api") == 0) copy_str(cfg->pad_api, sizeof(cfg->pad_api), v);
@@ -684,6 +720,10 @@ int collection_config_save(const char *path, const CollectionConfig *cfg)
     fprintf(f, "res_scale = %d\n", cfg->res_scale);
     fprintf(f, "enable_restorations = %d\n", cfg->enable_restorations ? 1 : 0);
     fprintf(f, "audio_gain_pct = %d\n", cfg->audio_gain_pct);
+    fprintf(f, "mouse_look = %d\n", cfg->mouse_look ? 1 : 0);
+    fprintf(f, "mouse_sensitivity = %d\n", cfg->mouse_sensitivity);
+    fprintf(f, "mouse_raw = %d\n", cfg->mouse_raw ? 1 : 0);
+    fprintf(f, "stick_curve_pct = %d\n", cfg->stick_curve_pct);
     fprintf(f, "ts2_unlock_all = %d\n", cfg->ts2_unlock_all ? 1 : 0);
     fprintf(f, "tsfp_unlock_all = %d\n", cfg->tsfp_unlock_all ? 1 : 0);
     fprintf(f, "pad_api = %s\n", cfg->pad_api);

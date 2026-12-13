@@ -19,6 +19,10 @@ int main(void)
     const char *tmp_ini = "hub_config_test_tmp.ini";
 
     collection_config_defaults(&raw);
+    TEST_CHECK(raw.mouse_look == 1);
+    TEST_CHECK(raw.mouse_sensitivity == 100);
+    TEST_CHECK(raw.mouse_raw == 1);
+    TEST_CHECK(raw.stick_curve_pct == 125);
     raw.xlink_safe = 0;
     raw.sim_hz = 120;
     raw.interp_factor = 2;
@@ -26,6 +30,10 @@ int main(void)
     raw.widescreen = 1;
     raw.enable_restorations = 1;
     raw.audio_gain_pct = 150;
+    raw.mouse_look = 0;
+    raw.mouse_sensitivity = 175;
+    raw.mouse_raw = 0;
+    raw.stick_curve_pct = 180;
     raw.ts2_unlock_all = 1;
     raw.tsfp_unlock_all = 0;
     snprintf(raw.pad_api, sizeof(raw.pad_api), "%s", "xinput");
@@ -38,6 +46,10 @@ int main(void)
     TEST_CHECK(loaded.sim_hz == 120);
     TEST_CHECK(loaded.res_scale == 4);
     TEST_CHECK(loaded.audio_gain_pct == 150);
+    TEST_CHECK(loaded.mouse_look == 0);
+    TEST_CHECK(loaded.mouse_sensitivity == 175);
+    TEST_CHECK(loaded.mouse_raw == 0);
+    TEST_CHECK(loaded.stick_curve_pct == 180);
     TEST_CHECK(loaded.ts2_unlock_all == 1);
     TEST_CHECK(loaded.tsfp_unlock_all == 0);
     TEST_CHECK(strcmp(loaded.pad_api, "xinput") == 0);
@@ -54,12 +66,16 @@ int main(void)
     loaded.xlink_safe = 1;
     loaded.res_scale = 99; /* verify clamping to 8 */
     loaded.audio_gain_pct = 999; /* verify clamping to 200 */
+    loaded.mouse_sensitivity = 999; /* verify clamping to 400 */
+    loaded.stick_curve_pct = 999; /* verify clamping to 300 */
     collection_effective_config(&loaded, &eff);
     TEST_CHECK(eff.xlink_safe == 1);
     TEST_CHECK(eff.sim_hz == 60);
     TEST_CHECK(eff.enable_restorations == 0);
     TEST_CHECK(eff.res_scale == 8);
     TEST_CHECK(eff.audio_gain_pct == 200);
+    TEST_CHECK(eff.mouse_sensitivity == 400);
+    TEST_CHECK(eff.stick_curve_pct == 300);
     TEST_CHECK(eff.widescreen == 1);
     TEST_CHECK(eff.interp_factor == 2);
 
@@ -97,7 +113,10 @@ int main(void)
         TEST_CHECK(strstr(buf, "restorations = 0") != NULL);
         TEST_CHECK(strstr(buf, "fps_overlay = 1") != NULL);
         TEST_CHECK(strstr(buf, "fullscreen = 1") != NULL);
-        TEST_CHECK(strstr(buf, "mouse_look = 1") != NULL);
+        TEST_CHECK(strstr(buf, "mouse_look = 0") != NULL);
+        TEST_CHECK(strstr(buf, "mouse_sensitivity = 400") != NULL);
+        TEST_CHECK(strstr(buf, "mouse_raw = 0") != NULL);
+        TEST_CHECK(strstr(buf, "stick_curve = 3.00") != NULL);
         TEST_CHECK(strstr(buf, "syslink_port = 27611") != NULL);
         remove("hub_test_user/titles/4553000A.conf");
 

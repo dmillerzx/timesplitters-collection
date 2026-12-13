@@ -1,0 +1,100 @@
+diff --git a/src/d3d/rhi_d3d11.c b/src/d3d/rhi_d3d11.c
+index 99b259a..ca64d77 100644
+--- a/src/d3d/rhi_d3d11.c
++++ b/src/d3d/rhi_d3d11.c
+@@ -402,6 +402,20 @@ static int d_device_create(const RhiDeviceDesc *dd)
+         g_ctx = NULL;
+         return -1;
+     }
++    {
++        IDXGIDevice1 *dxgi_dev = NULL;
++        UINT max_lat = 1;
++        const char *lat_env = getenv("RECOMP_MAX_FRAME_LATENCY");
++        if (lat_env && *lat_env) {
++            long v = strtol(lat_env, NULL, 10);
++            if (v >= 1 && v <= 16)
++                max_lat = (UINT)v;
++        }
++        if (SUCCEEDED(ID3D11Device_QueryInterface(g_dev, &IID_IDXGIDevice1, (void **)&dxgi_dev)) && dxgi_dev) {
++            IDXGIDevice1_SetMaximumFrameLatency(dxgi_dev, max_lat);
++            IDXGIDevice1_Release(dxgi_dev);
++        }
++    }
+     if (make_back_buffer_view() != 0) {
+         fprintf(stderr, "D3D8: the swap chain's back buffer has no render-target view\n");
+         return -1;
+diff --git a/src/input/input_bindings.c b/src/input/input_bindings.c
+index 350e3a1..e65afdb 100644
+--- a/src/input/input_bindings.c
++++ b/src/input/input_bindings.c
+@@ -28,6 +28,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
+ 
+ #if defined(_WIN32)
+ #  ifndef WIN32_LEAN_AND_MEAN
+@@ -1035,6 +1036,53 @@ static int axis_value(const RecompPadState *g, int axis)
+     }
+ }
+ 
++static int radial_deadzone_enabled(void)
++{
++    static int on = -1;
++    if (on < 0) {
++        const char *v = getenv("RECOMP_RADIAL_DEADZONE");
++        on = !(v && strcmp(v, "0") == 0);
++    }
++    return on;
++}
++
++static int radial_axis_magnitude(const RecompPadState *pad, int axis, int sign, int deadzone)
++{
++    double ax, ay, comp, r, span, scaled;
++    int mag;
++
++    if (axis == AXIS_LX || axis == AXIS_LY) {
++        ax = (double)pad->lx;
++        ay = (double)pad->ly;
++        comp = (axis == AXIS_LX) ? ax : ay;
++    } else {
++        ax = (double)pad->rx;
++        ay = (double)pad->ry;
++        comp = (axis == AXIS_RX) ? ax : ay;
++    }
++
++    comp *= (double)sign;
++    if (comp <= 0.0)
++        return 0;
++
++    r = sqrt(ax * ax + ay * ay);
++    if (r <= (double)deadzone)
++        return 0;
++
++    span = 32767.0 - (double)deadzone;
++    if (span <= 0.0)
++        return 255;
++
++    scaled = (r - (double)deadzone) / span;
++    if (scaled > 1.0)
++        scaled = 1.0;
++
++    mag = (int)((comp / r) * scaled * 255.0 + 0.5);
++    if (mag < 0) return 0;
++    if (mag > 255) return 255;
++    return mag;
++}
++
+ /* Every source reads as a 0..255 magnitude, whatever it is: that is what
+  * makes a trigger bindable to a key and a button bindable to a stick. */
+ static int source_magnitude(const Source *s, KeyCache *kc,
+@@ -1064,6 +1112,8 @@ static int source_magnitude(const Source *s, KeyCache *kc,
+         int v, span;
+         if (!have_pad)
+             return 0;
++        if (radial_deadzone_enabled())
++            return radial_axis_magnitude(pad, s->arg, s->sign, deadzone);
+         v = axis_value(pad, s->arg) * s->sign;
+         if (v <= deadzone)
+             return 0;

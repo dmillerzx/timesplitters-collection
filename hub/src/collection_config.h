@@ -15,6 +15,10 @@ typedef struct CollectionConfig {
     int res_scale;           /* Internal resolution scale (0 = Auto-native, 1..8 = manual) */
     int enable_restorations; /* 1 = enable Ultimate Edition cut-content restorations (forced 0 in XLink-Safe) */
     int audio_gain_pct;      /* Host master audio gain percent (50..200, default 100) */
+    int mouse_look;          /* 1 = enable mouse look on PC (default 1), 0 = pad-only */
+    int mouse_sensitivity;   /* Mouse look sensitivity (25..400, default 100) */
+    int mouse_raw;           /* 1 = 4ms unsmoothed mouse look (default 1), 0 = 12ms smooth */
+    int stick_curve_pct;     /* Radial stick curve exponent * 100 (100..300, default 125 -> 1.25) */
     int ts2_unlock_all;      /* 1 = enable TS2 100% Unlock-All test profile (isolated save dir) */
     int tsfp_unlock_all;     /* 1 = enable TSFP 100% Unlock-All test profile (isolated save dir) */
     char pad_api[16];        /* sdl | xinput */

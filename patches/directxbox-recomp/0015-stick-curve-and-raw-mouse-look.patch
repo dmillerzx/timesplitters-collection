@@ -1,0 +1,78 @@
+diff --git a/src/input/input_bindings.c b/src/input/input_bindings.c
+index c8b67bf..31006c3 100644
+--- a/src/input/input_bindings.c
++++ b/src/input/input_bindings.c
+@@ -681,6 +681,7 @@ static struct {
+     int ready;
+     int on;
+     int sensitivity;        /* RECOMP_MOUSE_SENSITIVITY_MIN..MAX */
++    int raw;                /* 1 = 4ms unsmoothed mouse look, 0 = 12ms 2-tap smooth */
+ } g_look;
+ 
+ static void look_settings(void)
+@@ -694,6 +695,7 @@ static void look_settings(void)
+                           RECOMP_MOUSE_SENSITIVITY_DEFAULT);
+     g_look.sensitivity = v < RECOMP_MOUSE_SENSITIVITY_MIN ? RECOMP_MOUSE_SENSITIVITY_MIN
+                        : v > RECOMP_MOUSE_SENSITIVITY_MAX ? RECOMP_MOUSE_SENSITIVITY_MAX : v;
++    g_look.raw = recomp_config_bool("RECOMP_MOUSE_RAW", "mouse_raw", 1);
+     g_look.ready = 1;
+ }
+ 
+@@ -1006,8 +1008,9 @@ static float look_shape(float speed)
+ static void look_axes(float out[2])
+ {
+     unsigned long long now = now_us(), elapsed = now - g_look_at;
++    unsigned long long period = g_look.raw ? 4000ull : LOOK_PERIOD_US;
+ 
+-    if (elapsed >= LOOK_PERIOD_US) {
++    if (elapsed >= period) {
+         float moved[2], speed;
+         int i;
+ 
+@@ -1020,7 +1023,7 @@ static void look_axes(float out[2])
+         moved[1] = -(float)MOUSE_TAKE(&g_mouse_dy) / LOOK_FIXED;     /* screen y grows down */
+         for (i = 0; i < 2; i++) {
+             speed = moved[i] * 1000000.0f / (float)elapsed;
+-            g_look_out[i] = look_shape((speed + g_look_speed[i]) * 0.5f);
++            g_look_out[i] = look_shape(g_look.raw ? speed : (speed + g_look_speed[i]) * 0.5f);
+             g_look_speed[i] = speed;
+         }
+         g_look_at = now;
+@@ -1059,9 +1062,25 @@ static int radial_deadzone_enabled(void)
+     return on;
+ }
+ 
++static double stick_curve_exponent(void)
++{
++    static double curve = -1.0;
++    if (curve < 0.0) {
++        const char *v = recomp_config_lookup("RECOMP_STICK_CURVE", "stick_curve");
++        double c = 1.25;
++        if (v && *v) {
++            double parsed = strtod(v, NULL);
++            if (parsed >= 1.0 && parsed <= 3.0)
++                c = parsed;
++        }
++        curve = c;
++    }
++    return curve;
++}
++
+ static int radial_axis_magnitude(const RecompPadState *pad, int axis, int sign, int deadzone)
+ {
+-    double ax, ay, comp, r, span, scaled;
++    double ax, ay, comp, r, span, scaled, curve;
+     int mag;
+ 
+     if (axis == AXIS_LX || axis == AXIS_LY) {
+@@ -1090,6 +1109,10 @@ static int radial_axis_magnitude(const RecompPadState *pad, int axis, int sign,
+     if (scaled > 1.0)
+         scaled = 1.0;
+ 
++    curve = stick_curve_exponent();
++    if (curve > 1.0)
++        scaled = pow(scaled, curve);
++
+     mag = (int)((comp / r) * scaled * 255.0 + 0.5);
+     if (mag < 0) return 0;
+     if (mag > 255) return 255;
