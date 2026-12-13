@@ -1,0 +1,107 @@
+diff --git a/src/config/CMakeLists.txt b/src/config/CMakeLists.txt
+index 84fe92d..9c9046a 100644
+--- a/src/config/CMakeLists.txt
++++ b/src/config/CMakeLists.txt
+@@ -28,6 +28,9 @@ endif()
+ # bars) -- the widescreen_2d = centre policy, as what widescreen_2d = auto
+ # means for this title.
+ #
++# OWN_2D: the title lays its own 2D out for 16:9 (its game code, or its
++# project's layout work), so the renderer never squeezes any of it.
++#
+ # The player has one widescreen switch. Whether that is the console flag
+ # alone or the flag and a wider camera is a fact about the game, and so is
+ # the vertex constant register its projection is in (REGISTER, optional for
+@@ -44,7 +47,7 @@ endif()
+ # A title where widescreen cannot be right at all says so to its launcher
+ # instead: recomp_add_launcher(... NO_WIDESCREEN).
+ function(recomp_title_widescreen MODE)
+-    cmake_parse_arguments(_wide "CENTRE_2D" "" "REGISTER" ${ARGN})
++    cmake_parse_arguments(_wide "CENTRE_2D;OWN_2D" "" "REGISTER" ${ARGN})
+     if(MODE STREQUAL "NATIVE")
+         set(_mode 1)                                # RECOMP_WIDE_NATIVE
+     elseif(MODE STREQUAL "HOR_PLUS")
+@@ -61,6 +64,9 @@ function(recomp_title_widescreen MODE)
+     if(_wide_CENTRE_2D)
+         target_compile_definitions(xbox_config PRIVATE RECOMP_TITLE_CENTRE_2D=1)
+     endif()
++    if(_wide_OWN_2D)
++        target_compile_definitions(xbox_config PRIVATE RECOMP_TITLE_OWN_2D=1)
++    endif()
+     if(DEFINED _wide_REGISTER)
+         list(LENGTH _wide_REGISTER _count)
+         if(_count GREATER 4)
+diff --git a/src/config/recomp_config.c b/src/config/recomp_config.c
+index d3b048c..fc0a29d 100644
+--- a/src/config/recomp_config.c
++++ b/src/config/recomp_config.c
+@@ -820,6 +820,15 @@ int recomp_widescreen_title_centre_2d(void)
+     return RECOMP_TITLE_CENTRE_2D;
+ }
+ 
++#ifndef RECOMP_TITLE_OWN_2D
++#define RECOMP_TITLE_OWN_2D 0
++#endif
++
++int recomp_widescreen_title_own_2d(void)
++{
++    return RECOMP_TITLE_OWN_2D;
++}
++
+ int recomp_widescreen_title_extra_registers(int *out, int max)
+ {
+ #ifdef RECOMP_TITLE_EXTRA_PROJECTION_REGISTERS
+diff --git a/src/config/recomp_config.h b/src/config/recomp_config.h
+index 99ce003..4a2ecbe 100644
+--- a/src/config/recomp_config.h
++++ b/src/config/recomp_config.h
+@@ -126,6 +126,9 @@ int            recomp_widescreen_title_extra_registers(int *out, int max);
+ /* Whether the title's project asked for the centre 2D policy by default
+  * (recomp_title_widescreen ... CENTRE_2D); widescreen_2d overrides it. */
+ int            recomp_widescreen_title_centre_2d(void);
++/* Whether the title lays its own 2D out for 16:9 (recomp_title_widescreen
++ * ... OWN_2D): the renderer never squeezes it, whatever widescreen_2d says. */
++int            recomp_widescreen_title_own_2d(void);
+ /* Changes whenever the above is called, so a caller that keeps the
+  * resolution below knows to ask again. */
+ unsigned       recomp_widescreen_title_serial(void);
+diff --git a/src/d3d/d3d8_display.c b/src/d3d/d3d8_display.c
+index b37f3ca..c3bd405 100644
+--- a/src/d3d/d3d8_display.c
++++ b/src/d3d/d3d8_display.c
+@@ -103,8 +103,10 @@ const D3D8DisplayPolicy *d3d8_display_policy(void)
+                        "says so (recomp_title_widescreen) or hor_plus is set.";
+             fprintf(stderr, "D3D8 display: widescreen, so the title's frame is presented "
+                     "at 16:9. %s%s\n", what,
+-                    g_policy.centre_2d ? " All 2D but whole-screen passes is kept at 4:3."
+-                                       : "");
++                    recomp_widescreen_title_own_2d()
++                        ? " Its 2D is laid out for 16:9 by the title and left alone."
++                        : g_policy.centre_2d ? " All 2D but whole-screen passes is kept at 4:3."
++                                             : "");
+         }
+         if (g_policy.anisotropy > 1)
+             fprintf(stderr, "D3D8 display: anisotropic filtering forced to %ux where the "
+diff --git a/src/d3d/d3d8_device.c b/src/d3d/d3d8_device.c
+index f86f923..de25c7d 100644
+--- a/src/d3d/d3d8_device.c
++++ b/src/d3d/d3d8_device.c
+@@ -2290,7 +2302,7 @@ static void apply_host_viewport(void)
+  * frame is a run of 3D draws and then a run of 2D ones. */
+ static void set_squeeze(BOOL on)
+ {
+-    if (!d3d8_display_wide_now())
++    if (!d3d8_display_wide_now() || recomp_widescreen_title_own_2d())
+         on = FALSE;
+     if (g_2d_squeeze == (on ? TRUE : FALSE))
+         return;
+@@ -2306,7 +2318,8 @@ void d3d8_SetTwoDSqueeze(BOOL on)
+     /* The vertical zoom is for 3D draws only, so the viewport changes with
+      * the kind of draw even where the squeeze does not. */
+     if (was != g_2d_screen_space && g_3d_vzoom != 1.0f) {
+-        g_2d_squeeze = (on && d3d8_display_wide_now()) ? TRUE : FALSE;
++        g_2d_squeeze = (on && d3d8_display_wide_now() &&
++                        !recomp_widescreen_title_own_2d()) ? TRUE : FALSE;
+         apply_host_viewport();
+         return;
+     }

@@ -1,0 +1,120 @@
+diff --git a/src/hle/hle_d3d8.c b/src/hle/hle_d3d8.c
+index 0921a62..d563d22 100644
+--- a/src/hle/hle_d3d8.c
++++ b/src/hle/hle_d3d8.c
+@@ -1208,6 +1208,7 @@ struct shadow_program {
+     DWORD    host;
+     int      kind;
+     int      from_slot;                  /* host belongs to g_slot_host, not this entry */
++    int      slot_address;               /* NV2A slot when from_slot != 0, else -1 */
+     /* From the declaration (shadow_read_declaration), host programs only. */
+     int      has_declaration;            /* the host has its vertex layout */
+     UINT     extent;                     /* bytes of a vertex its declaration covers */
+@@ -1394,25 +1395,32 @@ static void shadow_select_vertex_shader(uint32_t handle, uint32_t address)
+         return;
+     }
+     i = shadow_program_find(handle);
+-    if ((i < 0 || g_programs[i].from_slot) &&
+-        address < SHADOW_PROGRAM_SLOTS && g_slot_loaded[address]) {
++    if ((i < 0 || g_programs[i].from_slot) && address < SHADOW_PROGRAM_SLOTS) {
+         /* A handle whose program came from a slot: the object holds only the
+          * declaration, and SelectVertexShaderDirect rewrites it on every
+-         * call, so the layout is re-read each time it is selected. */
++         * call, so the layout is re-read each time it is selected. Even if the
++         * slot is loaded right after selection, remember slot_address so
++         * LoadVertexShaderProgram can sync the live selection immediately. */
+         if (i < 0 && g_program_count < SHADOW_MAX_PROGRAMS) {
+             i = g_program_count++;
+             g_programs[i].guest = handle;
+         }
+         if (i >= 0) {
+             static int said;
+-            g_programs[i].host = g_slot_host[address];
+-            g_programs[i].kind = SHADER_HOST_PROGRAM;
+             g_programs[i].from_slot = 1;
+-            shadow_read_declaration(i, handle);
+-            if (said++ < 4)
+-                fprintf(stderr, "[HLE-D3D8] shadow vertex shader 0x%08X: program from "
+-                                "slot %u%s\n", handle, address,
+-                        g_programs[i].has_declaration ? "" : " (no host layout)");
++            g_programs[i].slot_address = (int)address;
++            if (g_slot_loaded[address]) {
++                g_programs[i].host = g_slot_host[address];
++                g_programs[i].kind = SHADER_HOST_PROGRAM;
++                shadow_read_declaration(i, handle);
++                if (said++ < 4)
++                    fprintf(stderr, "[HLE-D3D8] shadow vertex shader 0x%08X: program from "
++                                    "slot %u%s\n", handle, address,
++                            g_programs[i].has_declaration ? "" : " (no host layout)");
++            } else {
++                g_programs[i].host = 0;
++                g_programs[i].kind = SHADER_NOT_REPLAYED;
++            }
+         }
+     }
+     g_shadow_vs_slot = i;
+@@ -4076,8 +4084,11 @@ static void shadow_track_vertex_shader(uint32_t guest, int has_function,
+             if (g_programs[slot].kind == SHADER_HOST_PROGRAM && !g_programs[slot].from_slot)
+                 host_vsh_delete_shader(g_programs[slot].host);
+             g_programs[slot].from_slot = 0;
++            g_programs[slot].slot_address = -1;
+         } else if (g_program_count < SHADOW_MAX_PROGRAMS) {
+             slot = g_program_count++;
++            g_programs[slot].from_slot = 0;
++            g_programs[slot].slot_address = -1;
+         }
+ 
+         /* The host device's vtable has no CreateVertexShader slot; its vertex
+@@ -4170,6 +4181,18 @@ HLE_EXPORT(D3DDevice_LoadVertexShaderProgram)
+             host_vsh_delete_shader(g_slot_host[address]);
+         g_slot_loaded[address] = SUCCEEDED(hr);
+         g_slot_host[address] = SUCCEEDED(hr) ? host : 0;
++        if (SUCCEEDED(hr) && g_shadow_vs_is_program && g_shadow_vs_slot >= 0) {
++            struct shadow_program *p = &g_programs[g_shadow_vs_slot];
++            if (p->from_slot && p->slot_address == (int)address &&
++                (p->host != host || p->kind != SHADER_HOST_PROGRAM || !p->has_declaration)) {
++                g_pushed_active = 0;
++                p->host = host;
++                p->kind = SHADER_HOST_PROGRAM;
++                g_shadow_vs_kind = SHADER_HOST_PROGRAM;
++                shadow_read_declaration(g_shadow_vs_slot, p->guest);
++                host_SetVertexShader(g_shadow, host);
++            }
++        }
+         if (!valid || !slot_program_cached(host) || g_slot_programs[g_slot_program_count - 1].host == host) {
+             /* a new program, or one that could not be made: worth a line */
+             if (logged < 64 && !(valid && hr == S_OK && g_slot_reloads && slot_program_cached(host) &&
+@@ -4204,14 +4227,31 @@ HLE_EXPORT(D3DDevice_SelectVertexShader)
+ {
+     static int seen;
+     uint32_t handle = HLE_ARG(0);
++    uint32_t address = HLE_ARG(1);
+ 
+     first_call(&seen, "D3DDevice_SelectVertexShader", handle);
+     if (original_missing(hle_original_D3DDevice_SelectVertexShader,
+                          "D3DDevice_SelectVertexShader"))
+         HLE_RETURN(0x80004005u);
+     HLE_CALL_ORIGINAL(D3DDevice_SelectVertexShader);
+-    if (g_shadow && handle)
+-        shadow_select_vertex_shader(handle, HLE_ARG(1));
++    if (g_shadow) {
++        if (handle) {
++            shadow_select_vertex_shader(handle, address);
++        } else if (address < SHADOW_PROGRAM_SLOTS && g_shadow_vs_is_program &&
++                   g_shadow_vs_slot >= 0) {
++            struct shadow_program *p = &g_programs[g_shadow_vs_slot];
++            g_pushed_active = 0;
++            p->from_slot = 1;
++            p->slot_address = (int)address;
++            if (g_slot_loaded[address]) {
++                p->host = g_slot_host[address];
++                p->kind = SHADER_HOST_PROGRAM;
++                g_shadow_vs_kind = SHADER_HOST_PROGRAM;
++                shadow_read_declaration(g_shadow_vs_slot, p->guest);
++                host_SetVertexShader(g_shadow, p->host);
++            }
++        }
++    }
+ }
+ 
+ /* void D3DDevice_SetPixelShader(DWORD Handle)

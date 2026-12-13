@@ -32,6 +32,9 @@ if(RECOMP_ABI_CHECK)
 endif()
 
 add_subdirectory("${XBOXRECOMP_DIR}" "${CMAKE_BINARY_DIR}/xboxrecomp")
+if(COMMAND recomp_title_widescreen)
+    recomp_title_widescreen(NATIVE OWN_2D)
+endif()
 
 file(GLOB RECOMP_GEN_SOURCES CONFIGURE_DEPENDS "${TSFP_GEN_ROOT}/recomp/gen/*.c")
 if(NOT RECOMP_GEN_SOURCES)
