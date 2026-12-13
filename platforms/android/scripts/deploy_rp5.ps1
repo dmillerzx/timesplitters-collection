@@ -5,8 +5,8 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet("ts2", "tsfp")]
-    [string]$Title = "ts2",
+    [ValidateSet("ts2", "tsfp", "all")]
+    [string]$Title = "all",
     [string]$Serial,
     [string]$TurnipZip = "",
     [int]$ResScale = 0,
@@ -28,11 +28,14 @@ if (-not $Serial) {
     $Serial = ($devLine.Line -split "\s+")[0]
 }
 
+$titles = if ($Title -eq "all") { @("ts2", "tsfp") } else { @($Title) }
 $outDir = Join-Path $repoRoot "build\android-arm64\out"
 $apk = Join-Path $outDir "ts_collection_android.apk"
-$titleSo = Join-Path $outDir "lib$Title.so"
 if (-not (Test-Path $apk)) { throw "APK not found: $apk (run build_apk.ps1 first)." }
-if (-not (Test-Path $titleSo)) { throw "Title SO not found: $titleSo (run build_android_libs.ps1 first)." }
+foreach ($t in $titles) {
+    $titleSo = Join-Path $outDir "lib$t.so"
+    if (-not (Test-Path $titleSo)) { throw "Title SO not found: $titleSo (run build_android_libs.ps1 first)." }
+}
 
 $pkg = "org.tscollection.app"
 Write-Host "Installing APK onto $Serial..." -ForegroundColor Cyan
@@ -40,10 +43,7 @@ Write-Host "Installing APK onto $Serial..." -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $extFiles = "/sdcard/Android/data/$pkg/files"
-$remoteGame = "$extFiles/game"
-& $adb -s $Serial shell "mkdir -p '$extFiles' '$remoteGame'"
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $adb -s $Serial push $titleSo "$extFiles/libgame.so"
+& $adb -s $Serial shell "mkdir -p '$extFiles'"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($ResScale -le 0) {
@@ -125,58 +125,74 @@ if (Test-Path $rp5Bindings) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-if (-not $SkipGameSync) {
-    $gameSrc = Join-Path $repoRoot "private\games\$Title"
-    if (-not (Test-Path (Join-Path $gameSrc "default.xbe"))) {
-        throw "BYOD game files not found at $gameSrc (missing default.xbe)."
+foreach ($t in $titles) {
+    $titleSo = Join-Path $outDir "lib$t.so"
+    $remoteTitleDir = "$extFiles/$t"
+    $remoteGame = "$remoteTitleDir/game"
+    & $adb -s $Serial shell "mkdir -p '$remoteTitleDir'"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($t -eq "ts2") {
+        & $adb -s $Serial shell "if [ -f '$extFiles/game/default.xbe' ] && [ ! -f '$remoteGame/default.xbe' ]; then mv '$extFiles/game' '$remoteGame'; fi"
     }
-    Write-Host "Scanning existing game files on $Serial..." -ForegroundColor Cyan
-    $existing = @{}
-    $remoteList = & $adb -s $Serial shell "find '$remoteGame' -type f -exec stat -c '%s|%n' {} + 2>/dev/null"
-    foreach ($line in $remoteList) {
-        $parts = ($line -split "\|", 2)
-        if ($parts.Count -eq 2) {
-            $sz = 0L
-            if ([long]::TryParse($parts[0].Trim(), [ref]$sz)) {
-                $rel = $parts[1].Trim()
-                if ($rel.StartsWith($remoteGame + "/")) {
-                    $rel = $rel.Substring($remoteGame.Length + 1)
+    & $adb -s $Serial shell "mkdir -p '$remoteGame'"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "Pushing lib$t.so -> $remoteTitleDir/libgame.so..." -ForegroundColor Cyan
+    & $adb -s $Serial push $titleSo "$remoteTitleDir/libgame.so"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    if (-not $SkipGameSync) {
+        $gameSrc = Join-Path $repoRoot "private\games\$t"
+        if (-not (Test-Path (Join-Path $gameSrc "default.xbe"))) {
+            throw "BYOD game files not found at $gameSrc (missing default.xbe)."
+        }
+        Write-Host "Scanning existing $t game files on $Serial..." -ForegroundColor Cyan
+        $existing = @{}
+        $remoteList = & $adb -s $Serial shell "find '$remoteGame' -type f -exec stat -c '%s|%n' {} + 2>/dev/null"
+        foreach ($line in $remoteList) {
+            $parts = ($line -split "\|", 2)
+            if ($parts.Count -eq 2) {
+                $sz = 0L
+                if ([long]::TryParse($parts[0].Trim(), [ref]$sz)) {
+                    $rel = $parts[1].Trim()
+                    if ($rel.StartsWith($remoteGame + "/")) {
+                        $rel = $rel.Substring($remoteGame.Length + 1)
+                    }
+                    $existing[$rel] = $sz
                 }
-                $existing[$rel] = $sz
             }
         }
-    }
 
-    $localFiles = Get-ChildItem $gameSrc -Recurse -File
-    $toPush = @()
-    foreach ($f in $localFiles) {
-        $rel = $f.FullName.Substring($gameSrc.Length + 1).Replace("\", "/")
-        if (-not $existing.ContainsKey($rel) -or $existing[$rel] -ne $f.Length) {
-            $toPush += @{ File = $f; Rel = $rel }
+        $localFiles = Get-ChildItem $gameSrc -Recurse -File
+        $toPush = @()
+        foreach ($f in $localFiles) {
+            $rel = $f.FullName.Substring($gameSrc.Length + 1).Replace("\", "/")
+            if (-not $existing.ContainsKey($rel) -or $existing[$rel] -ne $f.Length) {
+                $toPush += @{ File = $f; Rel = $rel }
+            }
         }
-    }
 
-    Write-Host ("Game sync ({0}): {1} total files, {2} to push." -f $Title, $localFiles.Count, $toPush.Count) -ForegroundColor Cyan
-    if ($toPush.Count -gt 0) {
-        $dirs = $toPush | ForEach-Object {
-            $d = [System.IO.Path]::GetDirectoryName($_.Rel)
-            if ($d) { "$remoteGame/$($d.Replace('\', '/'))" }
-        } | Sort-Object -Unique
-        if ($dirs) {
-            $mkdirCmd = ($dirs | ForEach-Object { "'$_'" }) -join " "
-            & $adb -s $Serial shell "mkdir -p $mkdirCmd"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
-        $idx = 0
-        foreach ($item in $toPush) {
-            $idx++
-            Write-Host ("[{0}/{1}] Pushing {2}..." -f $idx, $toPush.Count, $item.Rel)
-            & $adb -s $Serial push $item.File.FullName "$remoteGame/$($item.Rel)"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Host ("Game sync ({0}): {1} total files, {2} to push." -f $t, $localFiles.Count, $toPush.Count) -ForegroundColor Cyan
+        if ($toPush.Count -gt 0) {
+            $dirs = $toPush | ForEach-Object {
+                $d = [System.IO.Path]::GetDirectoryName($_.Rel)
+                if ($d) { "$remoteGame/$($d.Replace('\', '/'))" }
+            } | Sort-Object -Unique
+            if ($dirs) {
+                $mkdirCmd = ($dirs | ForEach-Object { "'$_'" }) -join " "
+                & $adb -s $Serial shell "mkdir -p $mkdirCmd"
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            $idx = 0
+            foreach ($item in $toPush) {
+                $idx++
+                Write-Host ("[{0}/{1}] Pushing {2}..." -f $idx, $toPush.Count, $item.Rel)
+                & $adb -s $Serial push $item.File.FullName "$remoteGame/$($item.Rel)"
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
         }
     }
 }
 
-Write-Host "[OK] Deployed $Title to $Serial ($extFiles/libgame.so)." -ForegroundColor Green
-Write-Host "Launch with: adb -s $Serial shell am start -n $pkg/org.xboxrecomp.app.RecompActivity"
-Write-Host "Logs:        adb -s $Serial logcat -s SDL xboxrecomp"
+Write-Host "[OK] Deployed ($($titles -join ', ')) to $Serial." -ForegroundColor Green
+Write-Host "Launch from RP5 home screen or: adb -s $Serial shell monkey -p $pkg -c android.intent.category.LAUNCHER 1"
+Write-Host "Logs:                            adb -s $Serial logcat -s SDL xboxrecomp"
