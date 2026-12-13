@@ -221,7 +221,7 @@ static void sync_all_title_confs(const CollectionConfig *cfg)
 static void apply_option(int oi, CollectionConfig *cfg, const char *cfg_path)
 {
     if (oi == 0) cfg->xlink_safe = !cfg->xlink_safe;
-    else if (oi == 1) cfg->res_scale = (cfg->res_scale >= 4) ? 1 : cfg->res_scale + 1;
+    else if (oi == 1) cfg->res_scale = (cfg->res_scale >= 6) ? 0 : cfg->res_scale + 1;
     else if (oi == 2) cfg->widescreen = !cfg->widescreen;
     else if (oi == 3) cfg->interp_factor = (cfg->interp_factor >= 4) ? 1 : cfg->interp_factor + 1;
     else if (oi == 4 && !cfg->xlink_safe) cfg->enable_restorations = !cfg->enable_restorations;
@@ -495,7 +495,10 @@ int hub_ui_run(const char *root_dir, const char *cfg_path, CollectionConfig *cfg
 
             char labels[8][64];
             snprintf(labels[0], sizeof(labels[0]), "MODE: %s", eff.xlink_safe ? "XLINK-SAFE" : "MODERN");
-            snprintf(labels[1], sizeof(labels[1]), "RES: %dx (%dp)", eff.res_scale, 480 * eff.res_scale);
+            if (cfg->res_scale <= 0)
+                snprintf(labels[1], sizeof(labels[1]), "RES: AUTO (%dx/%dp)", eff.res_scale, 480 * eff.res_scale);
+            else
+                snprintf(labels[1], sizeof(labels[1]), "RES: %dx (%dp)", eff.res_scale, 480 * eff.res_scale);
             snprintf(labels[2], sizeof(labels[2]), "WIDE: %s", eff.widescreen ? "16:9" : "4:3");
             snprintf(labels[3], sizeof(labels[3]), "INTERP: %dx (%dHz)", eff.interp_factor, 60 * eff.interp_factor);
             snprintf(labels[4], sizeof(labels[4]), "RESTORE: %s",

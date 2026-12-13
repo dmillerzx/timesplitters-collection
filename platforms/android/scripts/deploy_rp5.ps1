@@ -9,6 +9,7 @@ param(
     [string]$Title = "ts2",
     [string]$Serial,
     [string]$TurnipZip = "",
+    [int]$ResScale = 0,
     [switch]$SkipGameSync
 )
 
@@ -45,16 +46,34 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $adb -s $Serial push $titleSo "$extFiles/libgame.so"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+if ($ResScale -le 0) {
+    $wmOut = (& $adb -s $Serial shell "wm size" 2>$null) -join "`n"
+    $heightPx = 1080
+    if ($wmOut -match "(\d+)x(\d+)") {
+        $wPx = [int]$Matches[1]
+        $hPx = [int]$Matches[2]
+        $heightPx = [Math]::Min($wPx, $hPx)
+    }
+    $ResScale = [int][Math]::Ceiling($heightPx / 480.0)
+    if ($ResScale -lt 1) { $ResScale = 1 }
+    if ($ResScale -gt 6) { $ResScale = 6 }
+    Write-Host "[AUTO] Device display height ${heightPx}p -> RECOMP_RES_SCALE=$ResScale" -ForegroundColor Cyan
+}
+
 $envLines = @(
     "RECOMP_WIDESCREEN=1"
-    "RECOMP_RES_SCALE=2"
+    "RECOMP_RES_SCALE=$ResScale"
     "RECOMP_FPS_OVERLAY=1"
+    "RECOMP_SWAP_TIMING=1"
 )
 
 if ([string]::IsNullOrWhiteSpace($TurnipZip)) {
     $workspaceRoot = Split-Path -Parent (Split-Path -Parent $repoRoot)
+    $turnipZ = Join-Path $workspaceRoot "drivers\TurnipZ-0.3.0.zip"
     $defaultTurnip = Join-Path $workspaceRoot "drivers\turnip_v24.3.0_R9v2.zip"
-    if (Test-Path $defaultTurnip) {
+    if (Test-Path $turnipZ) {
+        $TurnipZip = $turnipZ
+    } elseif (Test-Path $defaultTurnip) {
         $TurnipZip = $defaultTurnip
     }
 }

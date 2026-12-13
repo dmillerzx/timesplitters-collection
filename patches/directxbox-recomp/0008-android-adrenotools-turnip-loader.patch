@@ -16,7 +16,7 @@ index 55009c0..c07afd7 100644
      # Android, where it is the APK's own library, found by name.
      if(ANDROID)
 diff --git a/src/d3d/rhi_vulkan.c b/src/d3d/rhi_vulkan.c
-index 7919d67..4703825 100644
+index 7919d67..dbcdf43 100644
 --- a/src/d3d/rhi_vulkan.c
 +++ b/src/d3d/rhi_vulkan.c
 @@ -63,6 +63,9 @@ struct wl_surface;
@@ -29,7 +29,7 @@ index 7919d67..4703825 100644
  #endif
  #endif
  
-@@ -1749,7 +1752,39 @@ static int load_vulkan(void)
+@@ -1749,7 +1752,44 @@ static int load_vulkan(void)
      void *m = NULL;
      size_t i;
  
@@ -56,8 +56,13 @@ index 7919d67..4703825 100644
 +                                           NULL,
 +                                           NULL);
 +            if (m) {
++                const char *turbo = getenv("RECOMP_ADRENO_TURBO");
 +                fprintf(stderr, "[RHI] vulkan: adrenotools loaded %s%s (hooks=%s)\n",
 +                        drv_dir, drv_name, hook_dir);
++                if (!turbo || strcmp(turbo, "0") != 0) {
++                    adrenotools_set_turbo(true);
++                    fprintf(stderr, "[RHI] vulkan: adrenotools turbo clocks enabled\n");
++                }
 +            } else {
 +                fprintf(stderr, "[RHI] vulkan: adrenotools failed for %s%s (hooks=%s)\n",
 +                        drv_dir, drv_name, hook_dir);

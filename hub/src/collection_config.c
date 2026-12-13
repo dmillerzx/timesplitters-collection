@@ -522,6 +522,27 @@ int collection_launch_title(
 #endif
 }
 
+static int detect_display_height(void)
+{
+#ifdef _WIN32
+    int h = GetSystemMetrics(SM_CYSCREEN);
+    if (h > 0)
+        return h;
+#endif
+    return 1080;
+}
+
+int collection_native_res_scale(int display_height)
+{
+    int scale;
+    if (display_height <= 0)
+        display_height = 1080;
+    scale = (display_height + 479) / 480;
+    if (scale < 1) scale = 1;
+    if (scale > 6) scale = 6;
+    return scale;
+}
+
 void collection_config_defaults(CollectionConfig *cfg)
 {
     if (!cfg)
@@ -531,7 +552,7 @@ void collection_config_defaults(CollectionConfig *cfg)
     cfg->sim_hz = 60;
     cfg->interp_factor = 2;
     cfg->widescreen = 1;
-    cfg->res_scale = 2;
+    cfg->res_scale = 0; /* 0 = Auto-match native display */
     cfg->enable_restorations = 1;
     cfg->audio_gain_pct = 100;
     cfg->ts2_unlock_all = 0;
@@ -547,7 +568,8 @@ void collection_effective_config(const CollectionConfig *in, CollectionConfig *o
     if (!in || !out)
         return;
     *out = *in;
-    if (out->res_scale < 1) out->res_scale = 1;
+    if (out->res_scale <= 0)
+        out->res_scale = collection_native_res_scale(detect_display_height());
     if (out->res_scale > 8) out->res_scale = 8;
     if (out->interp_factor < 1) out->interp_factor = 1;
     if (out->interp_factor > 4) out->interp_factor = 4;

@@ -12,7 +12,7 @@ typedef struct CollectionConfig {
     int sim_hz;              /* Simulation tick rate (forced to 60 in XLink-Safe mode) */
     int interp_factor;       /* Renderer frame interpolation (1=off, 2=120Hz, 3=180Hz, 4=240Hz) */
     int widescreen;          /* 1 = true 16:9+ widescreen, 0 = 4:3 */
-    int res_scale;           /* Internal resolution scale (1..8) */
+    int res_scale;           /* Internal resolution scale (0 = Auto-native, 1..8 = manual) */
     int enable_restorations; /* 1 = enable Ultimate Edition cut-content restorations (forced 0 in XLink-Safe) */
     int audio_gain_pct;      /* Host master audio gain percent (50..200, default 100) */
     int ts2_unlock_all;      /* 1 = enable TS2 100% Unlock-All test profile (isolated save dir) */
@@ -27,6 +27,9 @@ typedef struct CollectionConfig {
 
 /* Initialize config with safe defaults. */
 void collection_config_defaults(CollectionConfig *cfg);
+
+/* Compute internal resolution scale (1..6) matching a display height in pixels. */
+int collection_native_res_scale(int display_height);
 
 /* Compute effective runtime config: enforces XLink-Safe invariants (sim_hz=60, enable_restorations=0)
  * while preserving client-side enhancements (res_scale, widescreen, interp_factor). */

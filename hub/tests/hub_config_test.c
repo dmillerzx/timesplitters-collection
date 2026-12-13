@@ -115,6 +115,15 @@ int main(void)
         remove("hub_test_user/titles/45410066.conf");
     }
 
+    /* Auto-native resolution scaling (0 = Auto -> ceil(height/480) clamped 1..6) */
+    TEST_CHECK(collection_native_res_scale(720) == 2);
+    TEST_CHECK(collection_native_res_scale(1080) == 3);
+    TEST_CHECK(collection_native_res_scale(1440) == 3);
+    TEST_CHECK(collection_native_res_scale(2160) == 5);
+    raw.res_scale = 0;
+    collection_effective_config(&raw, &eff);
+    TEST_CHECK(eff.res_scale >= 1 && eff.res_scale <= 6);
+
     printf("hub_config_test: all assertions passed.\n");
     return 0;
 }
