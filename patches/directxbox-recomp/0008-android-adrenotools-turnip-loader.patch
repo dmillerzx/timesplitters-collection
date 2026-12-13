@@ -1,0 +1,121 @@
+diff --git a/src/d3d/CMakeLists.txt b/src/d3d/CMakeLists.txt
+index 55009c0..c07afd7 100644
+--- a/src/d3d/CMakeLists.txt
++++ b/src/d3d/CMakeLists.txt
+@@ -118,6 +118,12 @@ if(XBOXRECOMP_VULKAN)
+     elseif(APPLE)
+         target_compile_definitions(xbox_d3d8 PRIVATE VK_USE_PLATFORM_METAL_EXT)
+     endif()
++    set(XBOXRECOMP_ADRENOTOOLS_DIR "" CACHE PATH "Path to libadrenotools source for Android custom Vulkan driver loading")
++    if(ANDROID AND XBOXRECOMP_ADRENOTOOLS_DIR AND EXISTS "${XBOXRECOMP_ADRENOTOOLS_DIR}/CMakeLists.txt")
++        add_subdirectory("${XBOXRECOMP_ADRENOTOOLS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/adrenotools" EXCLUDE_FROM_ALL)
++        target_link_libraries(xbox_d3d8 PRIVATE adrenotools)
++        target_compile_definitions(xbox_d3d8 PRIVATE RHI_HAVE_ADRENOTOOLS=1)
++    endif()
+     # Where the build found the compiler, as the last place to look. Not on
+     # Android, where it is the APK's own library, found by name.
+     if(ANDROID)
+diff --git a/src/d3d/rhi_vulkan.c b/src/d3d/rhi_vulkan.c
+index 7919d67..4703825 100644
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -63,6 +63,9 @@ struct wl_surface;
+ #if defined(__ANDROID__)
+ #include <android/native_window.h>
+ #include <vulkan/vulkan_android.h>
++#if defined(RHI_HAVE_ADRENOTOOLS)
++#include <adrenotools/driver.h>
++#endif
+ #endif
+ #endif
+ 
+@@ -1749,7 +1752,39 @@ static int load_vulkan(void)
+     void *m = NULL;
+     size_t i;
+ 
+-    if (named && *named && !(m = dlopen(named, RTLD_NOW | RTLD_LOCAL)))
++#if defined(__ANDROID__) && defined(RHI_HAVE_ADRENOTOOLS)
++    {
++        const char *drv_dir = getenv("RECOMP_ADRENO_DRIVER_DIR");
++        const char *drv_name = getenv("RECOMP_ADRENO_DRIVER_NAME");
++        if (drv_dir && *drv_dir && drv_name && *drv_name) {
++            char hook_dir[1024] = "";
++            Dl_info dli;
++            if (dladdr((void *)&load_vulkan, &dli) && dli.dli_fname) {
++                char *slash;
++                snprintf(hook_dir, sizeof hook_dir, "%s", dli.dli_fname);
++                if ((slash = strrchr(hook_dir, '/')) != NULL)
++                    *slash = '\0';
++            }
++            m = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL,
++                                           ADRENOTOOLS_DRIVER_CUSTOM,
++                                           NULL,
++                                           hook_dir[0] ? hook_dir : NULL,
++                                           drv_dir,
++                                           drv_name,
++                                           NULL,
++                                           NULL);
++            if (m) {
++                fprintf(stderr, "[RHI] vulkan: adrenotools loaded %s%s (hooks=%s)\n",
++                        drv_dir, drv_name, hook_dir);
++            } else {
++                fprintf(stderr, "[RHI] vulkan: adrenotools failed for %s%s (hooks=%s)\n",
++                        drv_dir, drv_name, hook_dir);
++            }
++        }
++    }
++#endif
++
++    if (!m && named && *named && !(m = dlopen(named, RTLD_NOW | RTLD_LOCAL)))
+         fprintf(stderr, "[RHI] vulkan: RECOMP_VULKAN_LIBRARY=%s: %s\n", named, dlerror());
+     for (i = 0; !m && i < sizeof beside / sizeof beside[0]; i++) {
+         char dir[1024];
+diff --git a/src/host/android_main.c b/src/host/android_main.c
+index 826111e..934ff5d 100644
+--- a/src/host/android_main.c
++++ b/src/host/android_main.c
+@@ -230,6 +230,36 @@ Java_org_xboxrecomp_app_RecompActivity_nativeSet(JNIEnv *env, jclass cls, jstrin
+     (*env)->ReleaseStringUTFChars(env, jvalue, value);
+ }
+ 
++static void stage_adreno_driver(const char *files)
++{
++    const char *name = getenv("RECOMP_ADRENO_DRIVER");
++    const char *internal;
++    char src[1024], dst_dir[1024], dst[1024], dir_slash[1024], cmd[2200];
++
++    if (!name || !*name)
++        return;
++    snprintf(src, sizeof src, "%s/gpu_driver/%s", files, name);
++    if (access(src, R_OK) != 0) {
++        fprintf(stderr, "[ANDROID] RECOMP_ADRENO_DRIVER=%s not found at %s\n", name, src);
++        return;
++    }
++    internal = SDL_GetAndroidInternalStoragePath();
++    if (!internal || !*internal)
++        return;
++    snprintf(dst_dir, sizeof dst_dir, "%s/gpu_driver", internal);
++    mkdir(dst_dir, 0770);
++    snprintf(dst, sizeof dst, "%s/%s", dst_dir, name);
++    snprintf(cmd, sizeof cmd, "/system/bin/cp '%s' '%s'", src, dst);
++    if (system(cmd) != 0) {
++        fprintf(stderr, "[ANDROID] failed to stage custom Vulkan driver %s -> %s\n", src, dst);
++        return;
++    }
++    snprintf(dir_slash, sizeof dir_slash, "%s/", dst_dir);
++    setenv("RECOMP_ADRENO_DRIVER_DIR", dir_slash, 1);
++    setenv("RECOMP_ADRENO_DRIVER_NAME", name, 1);
++    fprintf(stderr, "[ANDROID] staged custom Vulkan driver %s -> %s%s\n", src, dir_slash, name);
++}
++
+ __attribute__((visibility("default")))
+ int SDL_main(int argc, char *argv[])
+ {
+@@ -246,6 +276,7 @@ int SDL_main(int argc, char *argv[])
+     start_output(files);
+     fprintf(stderr, "[ANDROID] files folder %s\n", files);
+     read_switches(files);
++    stage_adreno_driver(files);
+     default_dir("RECOMP_GAME_DIR", files, "game");
+     default_dir("RECOMP_USER_DIR", files, "user");
+     /* E: (\Device\Harddisk0\Partition1) is the game's own folder on a

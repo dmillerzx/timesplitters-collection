@@ -80,9 +80,16 @@ $makeApk = Join-Path $PSScriptRoot "make_apk_win.py"
 $outApk = Join-Path $outDir "ts_collection_android.apk"
 $keystore = Join-Path $repoRoot "build\android-arm64\dev_signing.p12"
 
+$libArgs = @("--lib", $mainSo, "--lib", $dxcSo)
+foreach ($hookName in @("libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so")) {
+    $hookPath = Join-Path $outDir $hookName
+    if (Test-Path $hookPath) {
+        $libArgs += @("--lib", $hookPath)
+    }
+}
+
 python $makeApk `
-    --lib $mainSo `
-    --lib $dxcSo `
+    @libArgs `
     --package "org.tscollection.app" `
     --label "TS Collection" `
     --sdk $androidSdk `

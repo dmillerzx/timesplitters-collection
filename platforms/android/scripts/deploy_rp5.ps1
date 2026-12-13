@@ -8,6 +8,7 @@ param(
     [ValidateSet("ts2", "tsfp")]
     [string]$Title = "ts2",
     [string]$Serial,
+    [string]$TurnipZip = "",
     [switch]$SkipGameSync
 )
 
@@ -44,14 +45,52 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $adb -s $Serial push $titleSo "$extFiles/libgame.so"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+$envLines = @(
+    "RECOMP_WIDESCREEN=1"
+    "RECOMP_RES_SCALE=2"
+    "RECOMP_FPS_OVERLAY=1"
+)
+
+if ([string]::IsNullOrWhiteSpace($TurnipZip)) {
+    $workspaceRoot = Split-Path -Parent (Split-Path -Parent $repoRoot)
+    $defaultTurnip = Join-Path $workspaceRoot "drivers\turnip_v24.3.0_R9v2.zip"
+    if (Test-Path $defaultTurnip) {
+        $TurnipZip = $defaultTurnip
+    }
+}
+
+if (-not [string]::IsNullOrWhiteSpace($TurnipZip) -and (Test-Path $TurnipZip)) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($TurnipZip)
+    $tmpDriverDir = Join-Path ([System.IO.Path]::GetTempPath()) ("turnip_" + [System.Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $tmpDriverDir | Out-Null
+    try {
+        $metaEntry = $zip.Entries | Where-Object { $_.FullName -eq "meta.json" } | Select-Object -First 1
+        if (-not $metaEntry) { throw "meta.json not found at root of $TurnipZip" }
+        $sr = New-Object System.IO.StreamReader($metaEntry.Open())
+        $meta = ($sr.ReadToEnd()) | ConvertFrom-Json
+        $sr.Dispose()
+        $libName = $meta.libraryName
+        if ([string]::IsNullOrWhiteSpace($libName)) { throw "libraryName missing in $TurnipZip meta.json" }
+        $soEntry = $zip.Entries | Where-Object { $_.Name -eq $libName } | Select-Object -First 1
+        if (-not $soEntry) { throw "$libName not found in $TurnipZip" }
+        $localSo = Join-Path $tmpDriverDir $libName
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($soEntry, $localSo, $true)
+        & $adb -s $Serial shell "mkdir -p '$extFiles/gpu_driver'"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Host "Pushing Turnip driver ($($meta.name) -> $libName)..." -ForegroundColor Cyan
+        & $adb -s $Serial push $localSo "$extFiles/gpu_driver/$libName"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $envLines += "RECOMP_ADRENO_DRIVER=$libName"
+    } finally {
+        $zip.Dispose()
+        Remove-Item $tmpDriverDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $envTemp = [System.IO.Path]::GetTempFileName()
 try {
-    @(
-        "RECOMP_WIDESCREEN=1"
-        "RECOMP_RES_SCALE=2"
-        "RECOMP_FPS_OVERLAY=1"
-    ) -join "`n" | Set-Content -Path $envTemp -Encoding Ascii -NoNewline
-    Add-Content -Path $envTemp -Value "`n" -Encoding Ascii -NoNewline
+    ($envLines -join "`n") + "`n" | Set-Content -Path $envTemp -Encoding Ascii -NoNewline
     & $adb -s $Serial push $envTemp "$extFiles/recomp_env.txt"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {

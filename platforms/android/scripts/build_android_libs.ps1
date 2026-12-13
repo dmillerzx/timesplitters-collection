@@ -51,6 +51,7 @@ Write-Host "Using DXC headers: $dxcHeaderDir" -ForegroundColor Cyan
 
 # 3. Cross-compile both titles
 $toolchain = (Join-Path $ndkPath "build\cmake\android.toolchain.cmake") -replace "\\","/"
+$adrenoToolsDir = Join-Path $repoRoot "platforms\android\third_party\adrenotools"
 $outDir = Join-Path $repoRoot "build\android-arm64\out"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
@@ -73,11 +74,16 @@ foreach ($t in $titles) {
         "-DCMAKE_BUILD_TYPE=Release" `
         "-DXBOXRECOMP_ANDROID_SPLIT=ON" `
         "-DXBOXRECOMP_DXC_INCLUDE=$($dxcHeaderDir -replace '\\','/')" `
+        "-DXBOXRECOMP_ADRENOTOOLS_DIR=$($adrenoToolsDir -replace '\\','/')" `
         "-D$($t.GenVar)=$($t.GenRoot -replace '\\','/')" `
         "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    cmake --build $bldDir --target main game --parallel
+    $targets = @("main", "game")
+    if ($t.CopyMain -and (Test-Path (Join-Path $adrenoToolsDir "CMakeLists.txt"))) {
+        $targets += @("hook_impl", "main_hook", "file_redirect_hook", "gsl_alloc_hook")
+    }
+    cmake --build $bldDir --target @targets --parallel
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $gameSo = Get-ChildItem $bldDir -Recurse -Filter "libgame.so" | Select-Object -First 1
@@ -90,6 +96,13 @@ foreach ($t in $titles) {
         if (-not $mainSo) { throw "libmain.so not found in $bldDir" }
         Copy-Item $mainSo.FullName (Join-Path $outDir "libmain.so") -Force
         Write-Host "[OK] Built libmain.so" -ForegroundColor Green
+        foreach ($hookName in @("libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so")) {
+            $hookSo = Get-ChildItem $bldDir -Recurse -Filter $hookName | Select-Object -First 1
+            if ($hookSo) {
+                Copy-Item $hookSo.FullName (Join-Path $outDir $hookName) -Force
+                Write-Host "[OK] Built $hookName" -ForegroundColor Green
+            }
+        }
     }
 }
 
