@@ -9,6 +9,8 @@ param(
     [string]$Title = "all",
     [string]$Serial,
     [string]$TurnipZip = "",
+    [ValidateSet("2x", "3x", "1x", "auto")]
+    [string]$Preset = "2x",
     [int]$ResScale = 0,
     [switch]$SkipGameSync
 )
@@ -47,17 +49,27 @@ $extFiles = "/sdcard/Android/data/$pkg/files"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($ResScale -le 0) {
-    $wmOut = (& $adb -s $Serial shell "wm size" 2>$null) -join "`n"
-    $heightPx = 1080
-    if ($wmOut -match "(\d+)x(\d+)") {
-        $wPx = [int]$Matches[1]
-        $hPx = [int]$Matches[2]
-        $heightPx = [Math]::Min($wPx, $hPx)
+    switch ($Preset) {
+        "1x" { $ResScale = 1 }
+        "2x" { $ResScale = 2 }
+        "3x" { $ResScale = 3 }
+        "auto" {
+            $wmOut = (& $adb -s $Serial shell "wm size" 2>$null) -join "`n"
+            $heightPx = 1080
+            if ($wmOut -match "(\d+)x(\d+)") {
+                $wPx = [int]$Matches[1]
+                $hPx = [int]$Matches[2]
+                $heightPx = [Math]::Min($wPx, $hPx)
+            }
+            $ResScale = [int][Math]::Ceiling($heightPx / 480.0)
+            if ($ResScale -lt 1) { $ResScale = 1 }
+            if ($ResScale -gt 6) { $ResScale = 6 }
+            Write-Host "[AUTO] Device display height ${heightPx}p -> RECOMP_RES_SCALE=$ResScale" -ForegroundColor Cyan
+        }
     }
-    $ResScale = [int][Math]::Ceiling($heightPx / 480.0)
-    if ($ResScale -lt 1) { $ResScale = 1 }
-    if ($ResScale -gt 6) { $ResScale = 6 }
-    Write-Host "[AUTO] Device display height ${heightPx}p -> RECOMP_RES_SCALE=$ResScale" -ForegroundColor Cyan
+    if ($Preset -ne "auto") {
+        Write-Host "[PRESET] $Preset -> RECOMP_RES_SCALE=$ResScale" -ForegroundColor Cyan
+    }
 }
 
 $envLines = @(
