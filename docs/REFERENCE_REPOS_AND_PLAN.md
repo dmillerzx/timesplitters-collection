@@ -65,3 +65,17 @@ This document captures actionable techniques from related static recompilation, 
 3. **P3 — XLink Kai & Ultimate Restorations:**
    - Verify `XboxLANKey` + `xlink_udp_bridge.py` against `xemu`/retail Xbox.
    - Continue auditing TS2/TSFP `.pak` manifests and `default.xbe` tables (`xlink_safe: false`) using *Crystal Cut* and *TSFP-PC* as cross-references.
+
+---
+
+## 4. Ecosystem & Community Audit (2026-12-17)
+
+External projects audited for rendering fixes, widescreen/HUD polish, input/QoL, and multiplayer patterns (with license/attribution boundaries):
+
+| Project / Source | License | Key Ideas & Fixes to Adapt |
+| :--- | :--- | :--- |
+| **[`phobos665/DirectXbox-Recomp`](https://github.com/phobos665/DirectXbox-Recomp) / `Split-Again-Recomp`** | GPL-3.0 | Upstream Xbox static recomp + NV2A runtime. Track upstream combiner shader cache key updates and fixed-function vs. vertex-program `oFog` interactions (adapted in `0011`). |
+| **[`NeilSeligmann/tsfp-recomp`](https://github.com/NeilSeligmann/tsfp-recomp) & [`TheDoffman/timesplitters-future-perfect-pc`](https://github.com/TheDoffman/timesplitters-future-perfect-pc)** | Fan / Recomp (check per-repo) | Xbox TSFP static recomp (Vulkan + SDL3): reference for independent world/weapon FOV sliders, 21:9/32:9 ultrawide HUD offsets, and direct mouse aiming tuning. |
+| **[`Destinity13/TimeSplitters-2-Native-Recomp-Windows-Linux-SteamDeck`](https://github.com/Destinity13/TimeSplitters-2-Native-Recomp-Windows-Linux-SteamDeck)** (*Crystal Cut*) | GPL-3.0 | PS2 static recomp: reference for 16:9 widescreen HUD/ammo counter anchoring, sniper scope aspect fixes, and online lobby/server browser UX. |
+| **[`HFTSRedux/TS2Redux`](https://github.com/HFTSRedux/TS2Redux)** (*TimeSplitters 2 Redux*) | Community Mod | Behavioral reference for *Homefront* PC TS2 4K Easter egg restoration: 16:9 HUD scaling, mouse/gamepad ergonomics, and QoL toggles (reference behavior only). |
+| **Dolphin / PCSX2 / Xemu TS2 & TSFP Notes** | N/A (Reference) | Naive widescreen hacks cause edge culling pop-in (our `HOR_PLUS` reg-60 & `NATIVE OWN_2D` avoid this); NeoTokyo cloaking/scope alpha layers & NV2A combiner blending remain key visual QA checkpoints. |
