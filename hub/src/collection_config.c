@@ -401,6 +401,9 @@ int collection_write_title_conf(const char *user_dir, const CollectionConfig *ef
         fwrite(preserved, 1, preserved_len, f);
     fprintf(f, "resolution_scale = %d\n", eff_cfg->res_scale);
     fprintf(f, "widescreen = %d\n", eff_cfg->widescreen ? 1 : 0);
+    fprintf(f, "widescreen_2d = %s\n", (eff_cfg->widescreen && eff_cfg->widescreen_2d_side) ? "side" : "auto");
+    fprintf(f, "fov = %d\n", eff_cfg->fov);
+    fprintf(f, "weapon_fov = %d\n", eff_cfg->weapon_fov);
     fprintf(f, "frame_interp = %d\n", eff_cfg->interp_factor);
     fprintf(f, "anisotropy = 16\n");
     fprintf(f, "frame_cap = adaptive\n");
@@ -482,6 +485,11 @@ int collection_launch_title(
         snprintf(num, sizeof(num), "%d", eff_cfg->res_scale);
         set_env_var("RECOMP_RES_SCALE", num);
         set_env_var("RECOMP_WIDESCREEN", eff_cfg->widescreen ? "1" : "0");
+        set_env_var("RECOMP_WIDESCREEN_2D", (eff_cfg->widescreen && eff_cfg->widescreen_2d_side) ? "side" : "auto");
+        snprintf(num, sizeof(num), "%d", eff_cfg->fov);
+        set_env_var("RECOMP_FOV", num);
+        snprintf(num, sizeof(num), "%d", eff_cfg->weapon_fov);
+        set_env_var("RECOMP_WEAPON_FOV", num);
         snprintf(num, sizeof(num), "%d", eff_cfg->interp_factor);
         set_env_var("RECOMP_FRAME_INTERP", num);
         set_env_var("RECOMP_ANISO", "16");
@@ -495,6 +503,9 @@ int collection_launch_title(
     } else {
         clear_env_var("RECOMP_RES_SCALE");
         clear_env_var("RECOMP_WIDESCREEN");
+        clear_env_var("RECOMP_WIDESCREEN_2D");
+        clear_env_var("RECOMP_FOV");
+        clear_env_var("RECOMP_WEAPON_FOV");
         clear_env_var("RECOMP_FRAME_INTERP");
         clear_env_var("RECOMP_ANISO");
         clear_env_var("RECOMP_FPS_CAP");
@@ -619,6 +630,9 @@ void collection_config_defaults(CollectionConfig *cfg)
     cfg->stick_curve_pct = 125;
     cfg->ts2_unlock_all = 0;
     cfg->tsfp_unlock_all = 0;
+    cfg->fov = 0;
+    cfg->weapon_fov = 0;
+    cfg->widescreen_2d_side = 1;
     copy_str(cfg->pad_api, sizeof(cfg->pad_api), "sdl");
     copy_str(cfg->syslink_mode, sizeof(cfg->syslink_mode), "off");
     copy_str(cfg->ts2_game_dir, sizeof(cfg->ts2_game_dir), "private/games/ts2");
@@ -642,6 +656,14 @@ void collection_effective_config(const CollectionConfig *in, CollectionConfig *o
     if (out->mouse_sensitivity > 400) out->mouse_sensitivity = 400;
     if (out->stick_curve_pct < 100) out->stick_curve_pct = 100;
     if (out->stick_curve_pct > 300) out->stick_curve_pct = 300;
+    if (out->fov != 0) {
+        if (out->fov < 45) out->fov = 45;
+        if (out->fov > 120) out->fov = 120;
+    }
+    if (out->weapon_fov != 0) {
+        if (out->weapon_fov < 30) out->weapon_fov = 30;
+        if (out->weapon_fov > 90) out->weapon_fov = 90;
+    }
     if (strcmp(out->pad_api, "xinput") != 0)
         copy_str(out->pad_api, sizeof(out->pad_api), "sdl");
 
@@ -692,6 +714,9 @@ int collection_config_load(const char *path, CollectionConfig *cfg)
         else if (strcmp(k, "stick_curve_pct") == 0) cfg->stick_curve_pct = atoi(v);
         else if (strcmp(k, "ts2_unlock_all") == 0) cfg->ts2_unlock_all = atoi(v) != 0;
         else if (strcmp(k, "tsfp_unlock_all") == 0) cfg->tsfp_unlock_all = atoi(v) != 0;
+        else if (strcmp(k, "fov") == 0) cfg->fov = atoi(v);
+        else if (strcmp(k, "weapon_fov") == 0) cfg->weapon_fov = atoi(v);
+        else if (strcmp(k, "widescreen_2d_side") == 0) cfg->widescreen_2d_side = atoi(v) != 0;
         else if (strcmp(k, "pad_api") == 0) copy_str(cfg->pad_api, sizeof(cfg->pad_api), v);
         else if (strcmp(k, "syslink_mode") == 0) copy_str(cfg->syslink_mode, sizeof(cfg->syslink_mode), v);
         else if (strcmp(k, "syslink_host") == 0) copy_str(cfg->syslink_host, sizeof(cfg->syslink_host), v);
@@ -726,6 +751,9 @@ int collection_config_save(const char *path, const CollectionConfig *cfg)
     fprintf(f, "stick_curve_pct = %d\n", cfg->stick_curve_pct);
     fprintf(f, "ts2_unlock_all = %d\n", cfg->ts2_unlock_all ? 1 : 0);
     fprintf(f, "tsfp_unlock_all = %d\n", cfg->tsfp_unlock_all ? 1 : 0);
+    fprintf(f, "fov = %d\n", cfg->fov);
+    fprintf(f, "weapon_fov = %d\n", cfg->weapon_fov);
+    fprintf(f, "widescreen_2d_side = %d\n", cfg->widescreen_2d_side ? 1 : 0);
     fprintf(f, "pad_api = %s\n", cfg->pad_api);
     fprintf(f, "syslink_mode = %s\n", cfg->syslink_mode);
     fprintf(f, "syslink_host = %s\n", cfg->syslink_host);

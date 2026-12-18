@@ -21,6 +21,9 @@ typedef struct CollectionConfig {
     int stick_curve_pct;     /* Radial stick curve exponent * 100 (100..300, default 125 -> 1.25) */
     int ts2_unlock_all;      /* 1 = enable TS2 100% Unlock-All test profile (isolated save dir) */
     int tsfp_unlock_all;     /* 1 = enable TSFP 100% Unlock-All test profile (isolated save dir) */
+    int fov;                 /* 0 = game default, 45..120 degrees */
+    int weapon_fov;          /* 0 = game default, 30..90 degrees */
+    int widescreen_2d_side;  /* 1 = 16:9 side-anchored HUD + 4:3 scope, 0 = auto */
     char pad_api[16];        /* sdl | xinput */
     char syslink_mode[16];   /* off | host | join | udp */
     char syslink_host[128];  /* host IP or host:port for join/udp */

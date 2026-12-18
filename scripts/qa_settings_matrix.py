@@ -238,6 +238,16 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 {"must_contain": [unlock_msg]},
                 seconds,
             ),
+            (
+                title, "widescreen_2d_side_fov",
+                ["resolution_scale = 2", "widescreen = 1", "widescreen_2d = side",
+                 "fov = 90", "weapon_fov = 60", "frame_interp = 1", "anisotropy = 16",
+                 "frame_cap = adaptive", "syslink = off", "unlock_all = 0"],
+                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00",
+                 "RECOMP_WIDESCREEN_2D": "side", "RECOMP_FOV": "90", "RECOMP_WEAPON_FOV": "60"},
+                {"must_contain": ["[CONFIG] settings from", "D3D8 display: widescreen"]},
+                seconds,
+            ),
         ])
         if title == "ts2":
             cases.append((

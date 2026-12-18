@@ -74,7 +74,9 @@ if ($ResScale -le 0) {
 
 $envLines = @(
     "RECOMP_WIDESCREEN=1"
+    "RECOMP_WIDESCREEN_2D=side"
     "RECOMP_RES_SCALE=$ResScale"
+    "RECOMP_DYN_RES=$(if ([int]$ResScale -ge 2) { 1 } else { 0 })"
     "RECOMP_FPS_OVERLAY=1"
     "RECOMP_TOUCH_CONTROLS=off"
     "RECOMP_SWAP_TIMING=1"
@@ -118,6 +120,11 @@ if (-not [string]::IsNullOrWhiteSpace($TurnipZip) -and (Test-Path $TurnipZip)) {
         $zip.Dispose()
         Remove-Item $tmpDriverDir -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+$envLines = @($envLines | Where-Object { $_ -notmatch '^\s*RECOMP_AUDIO_GAIN\s*=\s*0(\.0+)?\s*$' })
+if ($envLines | Where-Object { $_ -match '^\s*RECOMP_AUDIO_GAIN\s*=\s*0(\.0+)?\s*$' }) {
+    throw "Refusing to push recomp_env.txt with RECOMP_AUDIO_GAIN=0 to device"
 }
 
 $envTemp = [System.IO.Path]::GetTempFileName()
