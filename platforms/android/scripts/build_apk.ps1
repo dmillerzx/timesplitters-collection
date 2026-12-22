@@ -3,7 +3,9 @@
     Packages a signed Android ARM64 APK (libmain.so + libdxcompiler.so) using make_apk.py.
 #>
 [CmdletBinding()]
-param()
+param(
+    [switch]$Profileable
+)
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
@@ -86,6 +88,10 @@ foreach ($hookName in @("libhook_impl.so", "libmain_hook.so", "libfile_redirect_
     if (Test-Path $hookPath) {
         $libArgs += @("--lib", $hookPath)
     }
+}
+
+if ($Profileable) {
+    $libArgs += "--profileable"
 }
 
 python $makeApk `

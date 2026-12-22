@@ -38,7 +38,7 @@ Use this file to resume immediately in a new session or on a different model wit
 | **XLink UDP Switch** | `scripts/xlink_udp_bridge.py` | **Self-Tested** | Layer-2 Ethernet-frame UDP learning switch (`--self-test` PASS) for PC/Android/Xbox/xemu cross-play. |
 | **Android ARM64 APK** | `platforms/android/scripts/build_apk.ps1`, `deploy_rp5.ps1` | **Built & Verified on RP5** | NDK 29 (`arm64-v8a`, Vulkan+DXC Bionic + `libadrenotools` hooks) `libmain.so`, `libts2.so`, `libtsfp.so` packaged into `build/android-arm64/out/ts_collection_android.apk` (17.8 MB, 16KB aligned, `apksigner` verified). RP5 (`ff152647`) verified 2-game launcher + `100% Unlock Test Profile` + both titles in 16:9 at `3x` (`1920x1440`) on `TurnipZ 0.3.0` + Turbo: TSFP `60.2 fps` (`NATIVE OWN_2D` 16:9 fixed), TS2 `37–60 fps` (`11–27 ms` in open Siberia); `input_bindings_rp5.json` (`3200` dz) + `RECOMP_TOUCH_CONTROLS=off`. |
 | **Xbox Dev Mode UWP** | `platforms/xbox-uwp/` | **Built & Tested** | Spike 1 (`spike_mmio_d3d11.msix`), split-title loader (`uwp_split_title`), AppContainer bootstrap (`uwp_bootstrap`: `LocalState`, append logs, `recomp-env.txt`, `.partN` reassembly) + `split_for_device_portal.py` (`2/2` ctest pass). |
-| **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **22/22 PASS** | Isolated 3-lane parallel verification (`hub:ctest`, `uwp:ctest`, `xlink:self-test`, + TSFP/TS2 config, FOV, 16:9 side-HUD/scope, & restoration modes). |
+| **Parallel QA Matrix** | `scripts/qa_settings_matrix.py` | **24/24 PASS** | Isolated 3-lane parallel verification (`hub:ctest`, `uwp:ctest`, `xlink:self-test`, + TSFP/TS2 config, FOV, 16:9 side-HUD/scope, `high_fps_120hz`, & restoration modes). |
 
 ---
 

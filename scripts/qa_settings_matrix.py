@@ -248,6 +248,15 @@ def build_cases(titles: list[str], seconds: int) -> list[tuple]:
                 {"must_contain": ["[CONFIG] settings from", "D3D8 display: widescreen"]},
                 seconds,
             ),
+            (
+                title, "high_fps_120hz",
+                ["resolution_scale = 2", "widescreen = 1", "frame_interp = 2", "anisotropy = 16",
+                 "frame_cap = 120", "syslink = off", "unlock_all = 0"],
+                {"RECOMP_PAD_API": "sdl", "RECOMP_AUDIO_GAIN": "1.00",
+                 "RECOMP_FRAME_INTERP": "2", "RECOMP_FPS_CAP": "120"},
+                {"must_contain": ["[CONFIG] settings from", "[INTERP] frame interpolation: 2 frames shown"]},
+                seconds,
+            ),
         ])
         if title == "ts2":
             cases.append((
