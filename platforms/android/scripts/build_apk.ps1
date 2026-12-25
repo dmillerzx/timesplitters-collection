@@ -4,7 +4,9 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$Profileable
+    [switch]$Profileable,
+    [int]$VersionCode = 2,
+    [string]$VersionName = "0.1.2-rp5"
 )
 
 $ErrorActionPreference = "Stop"
@@ -98,6 +100,8 @@ python $makeApk `
     @libArgs `
     --package "org.tscollection.app" `
     --label "TS Collection" `
+    --version-code "$VersionCode" `
+    --version-name "$VersionName" `
     --sdk $androidSdk `
     --keystore $keystore `
     --out $outApk
