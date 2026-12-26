@@ -12,6 +12,9 @@
 #ifdef _WIN32
 __declspec(dllexport) unsigned long NvOptimusEnablement = 0x00000001;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+__declspec(dllexport) uint32_t recomp_title_abi_version(void) { return 1u; }
+#else
+__attribute__((visibility("default"))) uint32_t recomp_title_abi_version(void) { return 1u; }
 #endif
 
 extern void xbe_entry_point(void);
