@@ -52,6 +52,14 @@ Write-Host "Using DXC headers: $dxcHeaderDir" -ForegroundColor Cyan
 # 3. Cross-compile both titles
 $toolchain = (Join-Path $ndkPath "build\cmake\android.toolchain.cmake") -replace "\\","/"
 $adrenoToolsDir = Join-Path $repoRoot "platforms\android\third_party\adrenotools"
+$ffmpegDir = Join-Path $repoRoot "build\android-deps\ffmpeg"
+$ffmpegArg = @()
+if (Test-Path (Join-Path $ffmpegDir "lib\libavcodec.a")) {
+    Write-Host "Using static ARM64 FFmpeg (XMV): $ffmpegDir" -ForegroundColor Cyan
+    $ffmpegArg = @("-DXBOXRECOMP_FFMPEG_DIR=$($ffmpegDir -replace '\\','/')")
+} else {
+    Write-Host "No static ARM64 FFmpeg at $ffmpegDir (run platforms/android/scripts/build_ffmpeg_arm64.sh in WSL for XMV playback)" -ForegroundColor Yellow
+}
 $outDir = Join-Path $repoRoot "build\android-arm64\out"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
@@ -75,6 +83,7 @@ foreach ($t in $titles) {
         "-DXBOXRECOMP_ANDROID_SPLIT=ON" `
         "-DXBOXRECOMP_DXC_INCLUDE=$($dxcHeaderDir -replace '\\','/')" `
         "-DXBOXRECOMP_ADRENOTOOLS_DIR=$($adrenoToolsDir -replace '\\','/')" `
+        @ffmpegArg `
         "-D$($t.GenVar)=$($t.GenRoot -replace '\\','/')" `
         "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

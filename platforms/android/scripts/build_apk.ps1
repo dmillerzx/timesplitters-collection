@@ -5,8 +5,8 @@
 [CmdletBinding()]
 param(
     [switch]$Profileable,
-    [int]$VersionCode = 4,
-    [string]$VersionName = "0.1.4-rp5"
+    [int]$VersionCode = 5,
+    [string]$VersionName = "0.1.5-rp5"
 )
 
 $ErrorActionPreference = "Stop"
