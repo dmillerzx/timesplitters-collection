@@ -26,6 +26,9 @@
   <a href="https://github.com/dmillerzx/timesplitters-collection/releases">
     <img src="https://img.shields.io/github/downloads/dmillerzx/timesplitters-collection/total?style=for-the-badge&color=teal" alt="Total Downloads">
   </a>
+  <a href="https://github.com/dmillerzx/timesplitters-collection/actions/workflows/android-ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/dmillerzx/timesplitters-collection/android-ci.yml?branch=main&style=for-the-badge&label=Android%20CI" alt="Android CI">
+  </a>
 </p>
 
 > [!CAUTION]

@@ -1,0 +1,56 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify Python scripts compile
+        run: |
+          python3 -m py_compile scripts/*.py platforms/android/scripts/*.py
+
+      - name: Validate JSON configuration and table manifests
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          files = sorted(list(pathlib.Path("configs").glob("*.json")) + list(pathlib.Path("titles").glob("*/config/*.json")))
+          assert files, "No JSON config files found"
+          for f in files:
+              json.loads(f.read_text(encoding="utf-8"))
+              print(f"OK JSON: {f}")
+          PY
+
+      - name: Run XLink UDP bridge self-test
+        run: python3 scripts/xlink_udp_bridge.py --self-test
+
+      - name: Verify BYOD hygiene and Android packaging scripts
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden = [p for p in tracked if p.lower().endswith((".xbe", ".iso", ".xiso", ".pak"))]
+          assert not forbidden, f"Forbidden BYOD assets tracked: {forbidden}"
+          required = [
+              "platforms/android/scripts/build_android_libs.ps1",
+              "platforms/android/scripts/build_apk.ps1",
+              "platforms/android/scripts/deploy_rp5.ps1",
+              "platforms/android/scripts/make_apk_win.py",
+          ]
+          for r in required:
+              assert pathlib.Path(r).is_file(), f"Missing required Android script: {r}"
+          print(f"OK BYOD & Android scripts verified ({len(tracked)} tracked files)")
+          PY
