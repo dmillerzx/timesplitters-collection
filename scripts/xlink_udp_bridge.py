@@ -117,17 +117,23 @@ def main() -> int:
 
     host, port = parse_host_port(args.listen, 27610)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    if sys.platform == "win32" and hasattr(socket, "SIO_UDP_CONNRESET"):
+        sock.ioctl(socket.SIO_UDP_CONNRESET, False)
     sock.bind((host, port))
 
     if args.mode == "peer":
         if not args.remote:
             print("error: --remote host:port required in peer mode", file=sys.stderr)
             return 1
-        remote = parse_host_port(args.remote, 27610)
+        remote_host, remote_port = parse_host_port(args.remote, 27610)
+        remote = (socket.gethostbyname(remote_host), remote_port)
         local_client = None
         print(f"XLink UDP peer bridge listening on {host}:{port} <-> {remote[0]}:{remote[1]}", flush=True)
         while True:
-            data, src = sock.recvfrom(4096)
+            try:
+                data, src = sock.recvfrom(4096)
+            except OSError:
+                continue
             if src == remote:
                 if local_client:
                     sock.sendto(data, local_client)
@@ -138,7 +144,10 @@ def main() -> int:
         sw = LearningSwitch()
         print(f"XLink UDP learning switch listening on {host}:{port}", flush=True)
         while True:
-            data, src = sock.recvfrom(4096)
+            try:
+                data, src = sock.recvfrom(4096)
+            except OSError:
+                continue
             for dst in sw.route(data, src, time.monotonic()):
                 sock.sendto(data, dst)
 
