@@ -1,0 +1,46 @@
+name: Android Alpha Bug Report / Compatibility Issue
+description: Report a crash, rendering bug, or device compatibility issue for the TimeSplitters Collection alpha.
+title: "[Bug]: "
+body:
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - TimeSplitters 2
+        - TimeSplitters: Future Perfect
+        - Launcher / Shared Runtime
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & SoC / GPU
+      placeholder: e.g. Retroid Pocket 5 (Snapdragon 865 / Adreno 650), RP4 Pro (Mali), or Odin 2
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android Version & Release Tag
+      placeholder: e.g. Android 13, release tag/commit
+    validations:
+      required: true
+  - type: input
+    id: gpu_driver
+    attributes:
+      label: GPU Driver
+      placeholder: e.g. Stock Adreno, Mesa Turnip, or Mali / PanVK
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug, reproduction steps, and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logcat / Crash Output (optional)
+      description: Paste relevant `adb logcat` lines or crash output if available.
+      render: shell

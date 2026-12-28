@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup Help, Device Compatibility & Q&A
+    url: https://github.com/dmillerzx/timesplitters-collection/discussions
+    about: Ask setup questions or share early alpha compatibility notes across Snapdragon and Mali handhelds.
+  - name: Support Development (Optional)
+    url: https://github.com/sponsors/dmillerzx
+    about: Everything stays free and open source; optional tips go toward AI dev usage and extra test devices.
