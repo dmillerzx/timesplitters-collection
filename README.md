@@ -55,9 +55,9 @@
 | Area | Current Alpha Status |
 | :--- | :--- |
 | **Dual-Title Android Shell** | Controller-navigable 2-game launcher (`org.tscollection.app`) with isolated `:ts_game` process loading `ts2/libgame.so` or `tsfp/libgame.so`, plus an optional `100% Unlock Test Profile` toggle with separate save storage |
-| **Vulkan 1.3 + AdrenoTools Turnip Loader** | Built-in `libadrenotools` loader (`RECOMP_ADRENO_DRIVER`) with Adreno Turbo mode, async shader/pipeline cache writer, 2048-slot D3D8 texture cache, and verified 1080p 60 FPS gameplay on Retroid Pocket 5 (`TurnipZ 0.3.0`) |
+| **Vulkan 1.3 + AdrenoTools Turnip Loader** | Built-in `libadrenotools` loader (`RECOMP_ADRENO_DRIVER`) with Adreno Turbo mode, worker-thread async Vulkan PSO compilation (`RECOMP_ASYNC_PSO=1` Adreno default, `0` keeping Mali/PowerVR/Xclipse guarded), async shader/pipeline cache writer, 2048-slot D3D8 texture cache, and verified 1080p 60 FPS gameplay on Retroid Pocket 5 (`TurnipZ 0.3.0`) |
 | **Widescreen, HUD & NV2A Fixes** | True `16:9` widescreen (`HOR_PLUS` for TS2, `NATIVE OWN_2D` for TSFP), side-anchored HUD/scopes, unsqueezed rifle viewfinders, vertex-program `oFog`, polygon offset/mip LOD bias, and `CLIPPLANE` pixel discard |
-| **Controls & Audio** | Physical gamepad support (P1–P4 mappings, radial deadzone/curve tuning) and 48 kHz audio streaming; PC builds also include raw mouse look, scroll-wheel weapon switching, and BLE Xbox One controller support |
+| **Controls & Audio** | Physical gamepad support (P1–P4 mappings, radial deadzone/curve tuning, `bumpers_as_triggers`, opt-in SDL3 gyro aim, UI button-prompt glyph styles: `Xbox` / `RP5 Classic` / `PlayStation`) and 48 kHz audio streaming; PC builds also include raw mouse look, scroll-wheel weapon switching, and BLE Xbox One controller support |
 | **Still Alpha / In Progress** | No on-device ISO lifter yet (PC cross-compile + ADB push required), touch controls aren't finished, non-Adreno/non-Turnip Android GPUs are untested, XLink Kai LAN cross-play (`xlink_safe`) is still experimental, and Xbox Dev Mode UWP is still at the hardware-spike stage |
 
 ---
